@@ -1,0 +1,61 @@
+{
+    "version": "2.0.0",
+    "inputs": [
+        {
+            "id": "databasePassword",
+            "type": "promptString",
+            "description": "PostgreSQL password",
+            "password": true
+        },
+        {
+            "id": "smtpHost",
+            "type": "promptString",
+            "description": "SMTP host (Gmail: smtp.gmail.com)",
+            "default": "smtp.gmail.com"
+        },
+        {
+            "id": "smtpPort",
+            "type": "promptString",
+            "description": "SMTP port (STARTTLS is usually 587)",
+            "default": "587"
+        },
+        {
+            "id": "smtpUsername",
+            "type": "promptString",
+            "description": "Email address used for SMTP"
+        },
+        {
+            "id": "smtpPassword",
+            "type": "promptString",
+            "description": "SMTP app password (for Gmail, use an App Password)",
+            "password": true
+        }
+    ],
+    "tasks": [
+        {
+            "label": "Run connectHUB",
+            "type": "process",
+            "command": "${workspaceFolder}\\mvnw.cmd",
+            "args": [
+                "spring-boot:run"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "env": {
+                    "JAVA_HOME": "C:\\Program Files\\Eclipse Adoptium\\jdk-17.0.21.10002-hotspot",
+                    "DATABASE_PASSWORD": "${input:databasePassword}",
+                    "SPRING_MAIL_HOST": "${input:smtpHost}",
+                    "SPRING_MAIL_PORT": "${input:smtpPort}",
+                    "SPRING_MAIL_USERNAME": "${input:smtpUsername}",
+                    "SPRING_MAIL_PASSWORD": "${input:smtpPassword}",
+                    "SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH": "true",
+                    "SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE": "true",
+                    "SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED": "true",
+                    "MAIL_FROM": "${input:smtpUsername}",
+                    "APP_BASE_URL": "http://localhost:8080"
+                }
+            },
+            "problemMatcher": []
+        }
+    ]
+}

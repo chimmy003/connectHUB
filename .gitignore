@@ -1,0 +1,14 @@
+target/
+uploads/
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+.idea/
+*.iml
+.vscode/settings.json
+.vscode/launch.json
+.github/modernize/
+.DS_Store
+Thumbs.db

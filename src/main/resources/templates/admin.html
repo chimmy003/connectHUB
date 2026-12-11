@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" data-theme="light">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f2f5f8">
+    <title>connectHUB Admin Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="admin-page">
+<header class="admin-topbar">
+    <a class="brand" href="/" aria-label="connectHUB home">
+        <span class="brand-mark"><i class="bi bi-chat-square-dots-fill" aria-hidden="true"></i></span>
+        <span>connect<span class="brand-accent">HUB</span><span class="admin-brand-suffix"> Admin</span></span>
+    </a>
+    <div class="admin-topbar-actions">
+        <a class="admin-nav-link" href="/"><i class="bi bi-chat-dots" aria-hidden="true"></i> Back to chat</a>
+        <button class="icon-button theme-toggle" type="button" aria-label="Switch to dark mode">
+            <i class="bi bi-moon-stars" aria-hidden="true"></i>
+        </button>
+        <form method="post" th:action="@{/admin/logout}">
+            <button class="admin-logout" type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Log out</button>
+        </form>
+    </div>
+</header>
+
+<main class="admin-content">
+    <section class="admin-heading">
+        <div>
+            <span class="eyebrow">CONNECTHUB OVERVIEW</span>
+            <h1>Admin dashboard</h1>
+            <p>Monitor account and chat activity. Private message content is not shown here.</p>
+        </div>
+        <span class="admin-secure-label"><i class="bi bi-shield-check" aria-hidden="true"></i> Admin access</span>
+    </section>
+
+    <div class="admin-alert admin-alert-success" th:if="${successMessage}" th:text="${successMessage}" role="status"></div>
+    <div class="admin-alert admin-alert-error" th:if="${errorMessage}" th:text="${errorMessage}" role="alert"></div>
+
+    <section class="admin-stat-grid" aria-label="Application statistics">
+        <article class="admin-stat-card"><span>Total users</span><strong th:text="${stats.totalUsers()}">0</strong><i class="bi bi-people"></i></article>
+        <article class="admin-stat-card"><span>New users today</span><strong th:text="${stats.newUsersToday()}">0</strong><i class="bi bi-person-plus"></i></article>
+        <article class="admin-stat-card"><span>Total admins</span><strong th:text="${stats.totalAdmins()}">0</strong><i class="bi bi-shield-lock"></i></article>
+        <article class="admin-stat-card"><span>Total messages</span><strong th:text="${stats.totalMessages()}">0</strong><i class="bi bi-chat-left-text"></i></article>
+        <article class="admin-stat-card"><span>Messages today</span><strong th:text="${stats.messagesToday()}">0</strong><i class="bi bi-activity"></i></article>
+        <article class="admin-stat-card"><span>Public messages</span><strong th:text="${stats.publicMessages()}">0</strong><i class="bi bi-megaphone"></i></article>
+        <article class="admin-stat-card"><span>Direct messages</span><strong th:text="${stats.directMessages()}">0</strong><i class="bi bi-lock"></i></article>
+        <article class="admin-stat-card online-stat-card">
+            <span>Users online</span>
+            <strong id="online-user-count" th:text="${stats.onlineUsers()}" aria-live="polite">0</strong>
+            <i class="bi bi-person-check"></i>
+        </article>
+    </section>
+
+    <section class="admin-panel online-users-panel" aria-label="Users currently online">
+        <div class="admin-panel-heading">
+            <div><h2>Currently online</h2><p>Unique signed-in users connected to chat</p></div>
+            <span class="online-live-badge"><span class="online-indicator"></span> Live</span>
+        </div>
+        <p class="admin-empty" id="online-users-empty"
+           th:classappend="${!#lists.isEmpty(dashboard.onlineUsers())} ? ' is-hidden' : ''">
+            No users are online right now.
+        </p>
+        <ul class="online-user-list" id="online-user-list">
+            <li th:each="onlineUser : ${dashboard.onlineUsers()}" th:attr="data-online-user-id=${onlineUser.id()}">
+                <span class="online-user-avatar"
+                      th:text="${#strings.substring(onlineUser.displayName(), 0, 1)}">U</span>
+                <span class="online-user-name" th:text="${onlineUser.displayName()}">User name</span>
+                <span class="online-user-presence"><span class="online-indicator"></span> Online</span>
+            </li>
+        </ul>
+        <p class="online-users-status" id="online-users-status" role="status" aria-live="polite">
+            Updates automatically while this page is open.
+        </p>
+    </section>
+
+    <section class="admin-chart-grid" aria-label="Activity for the last seven days">
+        <article class="admin-panel">
+            <div class="admin-panel-heading"><div><h2>Messages per day</h2><p>Last 7 days</p></div><i class="bi bi-chat-square-dots"></i></div>
+            <div class="admin-chart">
+                <div class="admin-chart-column" th:each="day : ${dashboard.messagesByDay()}">
+                    <div class="admin-chart-track"><span class="admin-chart-bar" th:style="|height: ${maxMessages == 0 ? 0 : day.count() * 100 / maxMessages}%;|"></span></div>
+                    <span class="admin-chart-value" th:text="${day.count()}">0</span>
+                    <span class="admin-chart-label" th:text="${day.label()}">Mon</span>
+                </div>
+            </div>
+        </article>
+        <article class="admin-panel">
+            <div class="admin-panel-heading"><div><h2>Registrations per day</h2><p>Last 7 days</p></div><i class="bi bi-person-plus"></i></div>
+            <div class="admin-chart">
+                <div class="admin-chart-column" th:each="day : ${dashboard.registrationsByDay()}">
+                    <div class="admin-chart-track"><span class="admin-chart-bar registration-bar" th:style="|height: ${maxRegistrations == 0 ? 0 : day.count() * 100 / maxRegistrations}%;|"></span></div>
+                    <span class="admin-chart-value" th:text="${day.count()}">0</span>
+                    <span class="admin-chart-label" th:text="${day.label()}">Mon</span>
+                </div>
+            </div>
+        </article>
+    </section>
+
+    <section class="admin-panel active-users-panel">
+        <div class="admin-panel-heading"><div><h2>Most active users</h2><p>Ranked by messages sent</p></div><i class="bi bi-lightning-charge"></i></div>
+        <p class="admin-empty" th:if="${#lists.isEmpty(dashboard.mostActiveUsers())}">No messages have been sent yet.</p>
+        <ol class="active-user-list" th:unless="${#lists.isEmpty(dashboard.mostActiveUsers())}">
+            <li th:each="user, loop : ${dashboard.mostActiveUsers()}">
+                <span class="active-user-rank" th:text="${loop.count}">1</span>
+                <span class="active-user-avatar" th:text="${#strings.substring(user.firstName(), 0, 1)}">S</span>
+                <span class="active-user-name" th:text="|${user.firstName()} ${user.lastName()}|">Name</span>
+                <strong th:text="${user.messagesSent()}">0</strong>
+                <span class="active-user-message-label">messages</span>
+            </li>
+        </ol>
+    </section>
+
+    <section class="admin-panel admin-users-panel">
+        <div class="admin-panel-heading admin-users-heading">
+            <div><h2>Users</h2><p>Account details and message totals only</p></div>
+            <label class="admin-search">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input id="user-search" type="search" placeholder="Search name or email" aria-label="Search users">
+            </label>
+        </div>
+        <div class="admin-table-scroll">
+            <table class="admin-user-table">
+                <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th>Messages sent</th><th>Action</th></tr></thead>
+                <tbody id="user-table-body">
+                <tr th:each="user : ${dashboard.users()}" class="admin-user-row">
+                    <td th:text="|${user.firstName()} ${user.lastName()}|">Name</td>
+                    <td th:text="${user.email()}">email</td>
+                    <td><span class="role-badge" th:classappend="${user.role().name() == 'ADMIN'} ? ' role-admin' : ''" th:text="${user.role().name()}">USER</span></td>
+                    <td th:text="${#temporals.format(user.createdAt(), 'MMM d, yyyy')}">Date</td>
+                    <td th:text="${user.messagesSent()}">0</td>
+                    <td>
+                        <form th:if="${!user.currentUser()}" method="post"
+                              th:action="@{/admin/users/{id}/delete(id=${user.id()})}"
+                              onsubmit="return confirm('Delete this account and its private data? This cannot be undone.');">
+                            <button class="delete-user-button" type="submit" aria-label="Delete user"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
+                        </form>
+                        <span class="current-user-label" th:if="${user.currentUser()}">You</span>
+                    </td>
+                </tr>
+                <tr id="no-user-results" hidden><td colspan="6" class="admin-empty">No users match your search.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<script>
+    (() => {
+        const themeKey = "connecthub-theme";
+        const root = document.documentElement;
+        const applyTheme = (theme) => {
+            root.dataset.theme = theme;
+            document.querySelectorAll(".theme-toggle").forEach((button) => {
+                const dark = theme === "dark";
+                button.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+                button.innerHTML = dark
+                    ? '<i class="bi bi-sun" aria-hidden="true"></i>'
+                    : '<i class="bi bi-moon-stars" aria-hidden="true"></i>';
+            });
+        };
+        const savedTheme = localStorage.getItem(themeKey);
+        applyTheme(savedTheme === "light" || savedTheme === "dark"
+            ? savedTheme
+            : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+        document.querySelector(".theme-toggle").addEventListener("click", () => {
+            const theme = root.dataset.theme === "dark" ? "light" : "dark";
+            localStorage.setItem(themeKey, theme);
+            applyTheme(theme);
+        });
+
+        const search = document.getElementById("user-search");
+        const rows = [...document.querySelectorAll(".admin-user-row")];
+        const empty = document.getElementById("no-user-results");
+        search.addEventListener("input", () => {
+            const query = search.value.trim().toLocaleLowerCase();
+            let visible = 0;
+            rows.forEach((row) => {
+                const matches = row.textContent.toLocaleLowerCase().includes(query);
+                row.hidden = !matches;
+                if (matches) visible++;
+            });
+            empty.hidden = visible !== 0;
+        });
+
+        const onlineCount = document.getElementById("online-user-count");
+        const onlineList = document.getElementById("online-user-list");
+        const onlineEmpty = document.getElementById("online-users-empty");
+        const onlineStatus = document.getElementById("online-users-status");
+        const updateOnlineUsers = async () => {
+            if (document.hidden) return;
+            try {
+                const response = await fetch("/admin/online-users", {
+                    credentials: "same-origin",
+                    cache: "no-store",
+                    headers: { Accept: "application/json" }
+                });
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                const users = await response.json();
+                if (!Array.isArray(users)) {
+                    throw new Error("Unexpected online user response.");
+                }
+
+                onlineCount.textContent = String(users.length);
+                onlineList.replaceChildren(...users.map((user) => {
+                    const row = document.createElement("li");
+                    row.dataset.onlineUserId = user.id;
+
+                    const avatar = document.createElement("span");
+                    avatar.className = "online-user-avatar";
+                    avatar.textContent = Array.from(user.displayName || "?")[0].toLocaleUpperCase();
+
+                    const name = document.createElement("span");
+                    name.className = "online-user-name";
+                    name.textContent = user.displayName;
+
+                    const status = document.createElement("span");
+                    status.className = "online-user-presence";
+                    const indicator = document.createElement("span");
+                    indicator.className = "online-indicator";
+                    status.append(indicator, document.createTextNode(" Online"));
+                    row.append(avatar, name, status);
+                    return row;
+                }));
+                onlineEmpty.hidden = users.length > 0;
+                onlineEmpty.classList.toggle("is-hidden", users.length > 0);
+                onlineList.hidden = users.length === 0;
+                onlineStatus.textContent = "Live status updated just now.";
+                onlineStatus.classList.remove("is-error");
+            } catch (error) {
+                onlineStatus.textContent = error.message.includes("HTTP 401")
+                    || error.message.includes("HTTP 403")
+                    ? "Admin access expired. Sign in again to refresh online status."
+                    : "Could not refresh online status. Showing the last available list.";
+                onlineStatus.classList.add("is-error");
+            }
+        };
+        updateOnlineUsers();
+        window.setInterval(updateOnlineUsers, 15000);
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden) updateOnlineUsers();
+        });
+    })();
+</script>
+</body>
+</html>
