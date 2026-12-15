@@ -1,0 +1,12 @@
+.git
+.gitignore
+.mvn
+.vscode
+.idea
+target
+uploads
+node_modules
+.env
+.env.*
+!.env.example
+*.log

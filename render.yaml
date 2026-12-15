@@ -1,0 +1,42 @@
+services:
+  - type: web
+    name: connecthub
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    envVars:
+      - key: DATABASE_HOST
+        fromDatabase:
+          name: connecthub-db
+          property: host
+      - key: DATABASE_PORT
+        fromDatabase:
+          name: connecthub-db
+          property: port
+      - key: DATABASE_NAME
+        fromDatabase:
+          name: connecthub-db
+          property: database
+      - key: DATABASE_USERNAME
+        fromDatabase:
+          name: connecthub-db
+          property: user
+      - key: DATABASE_PASSWORD
+        fromDatabase:
+          name: connecthub-db
+          property: password
+      - key: APP_ADMIN_EMAIL
+        sync: false
+      - key: SPRING_MAIL_USERNAME
+        sync: false
+      - key: SPRING_MAIL_PASSWORD
+        sync: false
+
+databases:
+  - name: connecthub-db
+    databaseName: connecthub
+    user: connecthub
+    plan: free
+    region: oregon
