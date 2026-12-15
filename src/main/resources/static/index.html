@@ -208,6 +208,15 @@
                 <span class="connection-dot"></span>
                 <span id="connection-label" data-i18n="connecting">Connecting…</span>
             </div>
+            <button class="message-notification-toast" id="message-notification-toast" type="button"
+                    aria-live="polite" hidden>
+                <span class="message-toast-icon"><i class="bi bi-chat-dots-fill" aria-hidden="true"></i></span>
+                <span class="message-toast-copy">
+                    <strong id="message-toast-title"></strong>
+                    <span id="message-toast-body"></span>
+                </span>
+                <i class="bi bi-chevron-right message-toast-arrow" aria-hidden="true"></i>
+            </button>
 
             <div class="chat-layout" id="chat-layout">
                 <aside class="sidebar" aria-label="Conversations">
@@ -473,6 +482,25 @@
                 <span data-i18n="verifiedEmail">Verified email</span>
             </span>
         </div>
+        <section class="profile-setting-block">
+            <div class="profile-setting-heading">
+                <span class="profile-setting-icon"><i class="bi bi-bell" aria-hidden="true"></i></span>
+                <div>
+                    <h3 data-i18n="messageNotifications">Message notifications</h3>
+                    <p data-i18n="messageNotificationsHelp">Get a popup and sound for messages in other chats.</p>
+                </div>
+            </div>
+            <div class="notification-settings">
+                <button class="secondary-button" id="enable-notifications" type="button"
+                        data-i18n="enableNotifications">Enable browser notifications</button>
+                <label class="notification-sound-setting" for="notification-sound">
+                    <input id="notification-sound" type="checkbox">
+                    <span data-i18n="messageSound">Play a sound for new messages</span>
+                </label>
+                <p class="notification-permission-status" id="notification-permission-status"
+                   role="status" aria-live="polite"></p>
+            </div>
+        </section>
         <section class="profile-setting-block">
             <div class="profile-setting-heading">
                 <span class="profile-setting-icon"><i class="bi bi-person-vcard" aria-hidden="true"></i></span>

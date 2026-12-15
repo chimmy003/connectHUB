@@ -8,6 +8,7 @@
     const MAX_PROFILE_IMAGE_BYTES = 3 * 1024 * 1024;
     const LANGUAGE_KEY = "connecthub-language";
     const THEME_KEY = "connecthub-theme";
+    const MESSAGE_SOUND_KEY = "connecthub-message-sound";
     const typingUsers = new Map();
     const unreadCounts = new Map();
     const activeSubscriptions = new Set();
@@ -52,6 +53,10 @@
     const groupManagementDialog = document.getElementById("group-management-dialog");
     const forwardDialog = document.getElementById("forward-dialog");
     const profileDialog = document.getElementById("profile-dialog");
+    const notificationSoundToggle = document.getElementById("notification-sound");
+    const enableNotificationsButton = document.getElementById("enable-notifications");
+    const notificationPermissionStatus = document.getElementById("notification-permission-status");
+    const messageNotificationToast = document.getElementById("message-notification-toast");
     const emojiCharacters = [
         "😀", "😃", "😄", "😁", "😆", "😅", "😂", "🙂", "😉", "😊", "😍", "🥰",
         "😎", "🤔", "😴", "😢", "😭", "😡", "🙄", "🤗", "😇", "😋", "😜", "🤩", "🥳",
@@ -151,6 +156,19 @@
             attachmentUnavailable: "This attachment is unavailable.",
             account: "ACCOUNT",
             accountDetails: "Account details",
+            messageNotifications: "Message notifications",
+            messageNotificationsHelp: "Get a popup and sound for messages in chats you're not viewing.",
+            enableNotifications: "Enable browser notifications",
+            notificationsEnabled: "Browser notifications enabled",
+            notificationsBlocked: "Notifications blocked",
+            notificationsUnsupported: "Notifications unavailable",
+            notificationsPermissionPrompt: "Allow notifications to receive message popups outside this tab.",
+            notificationsPermissionGranted: "Message popups will appear when new messages arrive.",
+            notificationsPermissionDenied: "Allow notifications for this site in your browser settings.",
+            notificationsSecureContext: "Browser notifications require HTTPS or localhost.",
+            soundPlaybackBlocked: "Sound is blocked by the browser. Interact with the page to enable it.",
+            messageSound: "Play a sound for new messages",
+            newMessage: "New message",
             verifiedEmail: "Verified email",
             profilePicture: "Profile picture",
             profilePictureHelp: "Choose a JPEG or PNG image, up to 3 MB.",
@@ -332,6 +350,19 @@
             attachmentUnavailable: "Faili hii haipatikani.",
             account: "AKAUNTI",
             accountDetails: "Taarifa za akaunti",
+            messageNotifications: "Arifa za ujumbe",
+            messageNotificationsHelp: "Pata kidirisha na sauti kwa ujumbe kwenye mazungumzo usiyoyatazama.",
+            enableNotifications: "Washa arifa za kivinjari",
+            notificationsEnabled: "Arifa za kivinjari zimewashwa",
+            notificationsBlocked: "Arifa zimezuiwa",
+            notificationsUnsupported: "Arifa hazipatikani",
+            notificationsPermissionPrompt: "Ruhusu arifa ili upokee popup za ujumbe ukiwa nje ya ukurasa huu.",
+            notificationsPermissionGranted: "Popup zitaonekana ujumbe mpya ukifika.",
+            notificationsPermissionDenied: "Ruhusu arifa za tovuti hii kwenye mipangilio ya kivinjari.",
+            notificationsSecureContext: "Arifa zinahitaji HTTPS au localhost.",
+            soundPlaybackBlocked: "Kivinjari kimezuia sauti. Gusa ukurasa ili kuiwasha.",
+            messageSound: "Piga sauti ujumbe mpya unapofika",
+            newMessage: "Ujumbe mpya",
             verifiedEmail: "Barua pepe imethibitishwa",
             profilePicture: "Picha ya wasifu",
             profilePictureHelp: "Chagua picha ya JPEG au PNG, isiyozidi MB 3.",
@@ -454,6 +485,9 @@
     let requestingMicrophone = false;
     let uploadingMedia = false;
     let profilePicturePreviewUrl = null;
+    let messageSoundEnabled = localStorage.getItem(MESSAGE_SOUND_KEY) !== "false";
+    let messageAudioContext = null;
+    let messageToastTimer = null;
 
     initializeTheme();
     applyLanguage(language);
@@ -490,6 +524,7 @@
         });
         document.querySelectorAll("[data-password-toggle]").forEach(updatePasswordToggle);
         updateVoiceButtonLabel();
+        updateNotificationPermissionStatus();
 
         if (activeConversation) {
             updateConversationHeader(activeConversation);
@@ -507,6 +542,147 @@
         button.setAttribute("aria-label", label);
         button.title = label;
         button.querySelector("i").className = visible ? "bi bi-eye-slash" : "bi bi-eye";
+    }
+
+    function updateNotificationPermissionStatus() {
+        if (!("Notification" in window)) {
+            enableNotificationsButton.disabled = true;
+            enableNotificationsButton.textContent = t("notificationsUnsupported");
+            notificationPermissionStatus.textContent = t("notificationsUnsupported");
+            return;
+        }
+        if (!window.isSecureContext) {
+            enableNotificationsButton.disabled = true;
+            enableNotificationsButton.textContent = t("notificationsUnsupported");
+            notificationPermissionStatus.textContent = t("notificationsSecureContext");
+            return;
+        }
+
+        const permission = window.Notification.permission;
+        enableNotificationsButton.disabled = permission !== "default";
+        enableNotificationsButton.textContent = permission === "granted"
+            ? t("notificationsEnabled")
+            : permission === "denied" ? t("notificationsBlocked") : t("enableNotifications");
+        notificationPermissionStatus.textContent = permission === "granted"
+            ? t("notificationsPermissionGranted")
+            : permission === "denied"
+                ? t("notificationsPermissionDenied")
+                : t("notificationsPermissionPrompt");
+    }
+
+    async function requestBrowserNotifications() {
+        if (!("Notification" in window) || !window.isSecureContext) {
+            updateNotificationPermissionStatus();
+            return;
+        }
+        enableNotificationsButton.disabled = true;
+        try {
+            await window.Notification.requestPermission();
+        } catch (error) {
+            updateNotificationPermissionStatus();
+            notificationPermissionStatus.textContent = t("genericError");
+            return;
+        }
+        updateNotificationPermissionStatus();
+    }
+
+    function initializeMessageAudio() {
+        if (!messageSoundEnabled) {
+            return;
+        }
+        if (!messageAudioContext) {
+            const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextConstructor) {
+                return;
+            }
+            messageAudioContext = new AudioContextConstructor();
+        }
+        if (messageAudioContext.state === "suspended") {
+            messageAudioContext.resume().catch(() => {
+                notificationPermissionStatus.textContent = t("soundPlaybackBlocked");
+            });
+        }
+    }
+
+    function playMessageSound() {
+        initializeMessageAudio();
+        if (!messageSoundEnabled || !messageAudioContext || messageAudioContext.state !== "running") {
+            return;
+        }
+
+        const startAt = messageAudioContext.currentTime;
+        const oscillator = messageAudioContext.createOscillator();
+        const volume = messageAudioContext.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(740, startAt);
+        volume.gain.setValueAtTime(0.0001, startAt);
+        volume.gain.exponentialRampToValueAtTime(0.06, startAt + 0.02);
+        volume.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.2);
+        oscillator.connect(volume);
+        volume.connect(messageAudioContext.destination);
+        oscillator.start(startAt);
+        oscillator.stop(startAt + 0.21);
+    }
+
+    function incomingMessagePreview(message) {
+        if (message.content) {
+            return message.content.slice(0, 120);
+        }
+        if (message.attachmentType === "IMAGE") {
+            return t("imageMessage");
+        }
+        if (message.attachmentType === "VOICE") {
+            return t("voiceMessage");
+        }
+        if (message.attachmentType === "DOCUMENT") {
+            return message.attachmentName || t("documentMessage");
+        }
+        return t("newMessage");
+    }
+
+    function notifyIncomingMessage(message) {
+        const conversation = conversations.find((item) => item.id === message.conversationId);
+        const isFocused = document.visibilityState === "visible" && document.hasFocus();
+        const isViewingMessage = isFocused && activeConversation?.id === message.conversationId;
+        if (isViewingMessage) {
+            return;
+        }
+
+        playMessageSound();
+        const senderName = message.senderName || t("newMessage");
+        const conversationName = conversation ? conversationTitle(conversation) : t("messages");
+        const preview = incomingMessagePreview(message);
+        if (isFocused) {
+            showMessageNotificationToast(message, senderName, conversationName, preview);
+            return;
+        }
+        if ("Notification" in window && window.Notification.permission === "granted") {
+            const notification = new window.Notification(
+                conversation?.type === "DIRECT" ? senderName : `${senderName} · ${conversationName}`,
+                { body: t("newMessage"), tag: `message-${message.id || message.conversationId}` });
+            notification.onclick = () => {
+                window.focus();
+                notification.close();
+                if (conversation) {
+                    selectConversation(conversation);
+                }
+            };
+        }
+    }
+
+    function showMessageNotificationToast(message, senderName, conversationName, preview) {
+        document.getElementById("message-toast-title").textContent =
+            `${senderName} · ${conversationName}`;
+        document.getElementById("message-toast-body").textContent = preview;
+        messageNotificationToast.dataset.conversationId = message.conversationId || "";
+        messageNotificationToast.hidden = false;
+        window.clearTimeout(messageToastTimer);
+        messageToastTimer = window.setTimeout(hideMessageNotificationToast, 6000);
+    }
+
+    function hideMessageNotificationToast() {
+        messageNotificationToast.hidden = true;
+        window.clearTimeout(messageToastTimer);
     }
 
     let activeConversationMessages = [];
@@ -534,6 +710,26 @@
     }
 
     function bindInterface() {
+        notificationSoundToggle.checked = messageSoundEnabled;
+        enableNotificationsButton.addEventListener("click", requestBrowserNotifications);
+        notificationSoundToggle.addEventListener("change", () => {
+            messageSoundEnabled = notificationSoundToggle.checked;
+            localStorage.setItem(MESSAGE_SOUND_KEY, String(messageSoundEnabled));
+            if (messageSoundEnabled) {
+                initializeMessageAudio();
+            }
+        });
+        messageNotificationToast.addEventListener("click", () => {
+            const conversation = conversations.find(
+                (item) => item.id === messageNotificationToast.dataset.conversationId);
+            hideMessageNotificationToast();
+            if (conversation) {
+                selectConversation(conversation);
+            }
+        });
+        document.addEventListener("pointerdown", initializeMessageAudio, { once: true });
+        document.addEventListener("keydown", initializeMessageAudio, { once: true });
+
         document.querySelectorAll(".language-toggle").forEach((button) => {
             button.addEventListener("click", () => applyLanguage(language === "en" ? "sw" : "en"));
         });
@@ -1421,6 +1617,7 @@
             showChatFeedback(t("onlineRequired"), true);
             return;
         }
+        hideMessageNotificationToast();
         stopTyping();
         stopVoiceRecording(false);
         clearPendingMessage();
@@ -1698,6 +1895,9 @@
             return;
         }
         rememberMessage(message.id);
+        if (message.type === "CHAT" && message.senderId !== currentUser.id) {
+            notifyIncomingMessage(message);
+        }
         if (message.type === "CHAT"
                 && message.senderId === currentUser.id
                 && message.conversationId === pendingMessageConversationId

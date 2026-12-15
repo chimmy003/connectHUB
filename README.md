@@ -70,3 +70,13 @@ ephemeral filesystem: uploaded documents and profile pictures can disappear
 when the service restarts or sleeps. Keep only disposable test data there;
 for persistent uploads, use a paid web service with a persistent disk or move
 media storage to a durable object-storage service.
+
+## Message notifications
+
+Open **Account details → Message notifications** to allow browser notifications
+and enable or disable the message sound. Browser notifications require
+permission and HTTPS (or localhost). When the page is in the background,
+messages can trigger a system notification while the app remains open and
+connected; messages in another conversation show an in-app popup when the app
+is focused. This is not Web Push, so notifications are not delivered after the
+app/browser is closed.
