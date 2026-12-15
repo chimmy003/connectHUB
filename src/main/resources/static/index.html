@@ -329,10 +329,18 @@
                                     </button>
                                     <input id="image-input" class="sr-only" type="file"
                                            accept="image/jpeg,image/png" aria-label="Choose image">
+                                    <input id="document-input" class="sr-only" type="file"
+                                           accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv"
+                                           aria-label="Choose document">
                                     <button class="media-button" id="attach-image-button" type="button"
                                             data-i18n-title="sendImage" title="Send image"
                                             aria-label="Send image" disabled>
                                         <i class="bi bi-image" aria-hidden="true"></i>
+                                    </button>
+                                    <button class="media-button" id="share-document-button" type="button"
+                                            data-i18n-title="shareDocument" title="Share document"
+                                            aria-label="Share document" disabled>
+                                        <i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i>
                                     </button>
                                     <button class="media-button voice-button" id="record-voice-button" type="button"
                                             data-i18n-title="recordVoice" title="Record voice note"
@@ -411,6 +419,42 @@
         </form>
     </dialog>
 
+    <dialog class="modal-card" id="group-management-dialog">
+        <div class="modal-top">
+            <div>
+                <span class="eyebrow" data-i18n="groupChat">GROUP CHAT</span>
+                <h2 id="group-management-title" data-i18n="groupMembers">Group members</h2>
+            </div>
+            <button class="icon-button" id="close-group-management-dialog" type="button" aria-label="Close">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+        </div>
+        <div class="contact-list group-contact-list" id="group-member-list"></div>
+        <p class="feedback" id="group-management-feedback" role="status" hidden></p>
+        <button class="secondary-button group-leave-button" id="leave-group-button" type="button">
+            <i class="bi bi-box-arrow-left" aria-hidden="true"></i>
+            <span data-i18n="leaveGroup">Leave group</span>
+        </button>
+    </dialog>
+
+    <dialog class="modal-card" id="forward-dialog">
+        <form id="forward-form">
+            <div class="modal-top">
+                <div>
+                    <span class="eyebrow" data-i18n="forward">Forward</span>
+                    <h2 data-i18n="forwardTitle">Forward message</h2>
+                </div>
+                <button class="icon-button" id="close-forward-dialog" type="button" aria-label="Close">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+            </div>
+            <p class="form-label" data-i18n="forwardMessage">Choose conversations</p>
+            <div class="contact-list group-contact-list" id="forward-conversation-list"></div>
+            <p class="feedback" id="forward-feedback" role="alert" hidden></p>
+            <button class="primary-button" type="submit" data-i18n="forward">Forward</button>
+        </form>
+    </dialog>
+
     <dialog class="modal-card profile-dialog" id="profile-dialog">
         <form method="dialog" class="modal-top">
             <div>
@@ -429,6 +473,31 @@
                 <span data-i18n="verifiedEmail">Verified email</span>
             </span>
         </div>
+        <section class="profile-setting-block">
+            <div class="profile-setting-heading">
+                <span class="profile-setting-icon"><i class="bi bi-person-vcard" aria-hidden="true"></i></span>
+                <div>
+                    <h3 data-i18n="editProfile">Edit profile</h3>
+                    <p data-i18n="editProfileHelp">Update the name shown in conversations.</p>
+                </div>
+            </div>
+            <form id="edit-profile-form" class="settings-form">
+                <div class="name-fields">
+                    <div>
+                        <label for="profile-first-name" data-i18n="firstName">First name</label>
+                        <input id="profile-first-name" name="firstName" maxlength="60" required>
+                    </div>
+                    <div>
+                        <label for="profile-last-name" data-i18n="lastName">Last name</label>
+                        <input id="profile-last-name" name="lastName" maxlength="60" required>
+                    </div>
+                </div>
+                <p class="feedback settings-feedback" id="edit-profile-feedback" role="status" hidden></p>
+                <button class="primary-button settings-submit" type="submit" data-i18n="saveProfile">
+                    Save name
+                </button>
+            </form>
+        </section>
         <section class="profile-setting-block">
             <div class="profile-setting-heading">
                 <span class="profile-setting-icon"><i class="bi bi-person-bounding-box" aria-hidden="true"></i></span>

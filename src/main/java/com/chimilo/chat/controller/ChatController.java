@@ -53,6 +53,7 @@ public class ChatController {
                     "/topic/public", ChatMessageDto.system("JOIN", room.getId(), user));
         }
         messagingTemplate.convertAndSend("/topic/users", new UserCount(change.onlineCount()));
+        messagingTemplate.convertAndSend("/topic/presence", presenceRegistry.onlineUsers());
     }
 
     @MessageMapping("/chat.send")

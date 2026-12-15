@@ -51,11 +51,22 @@ public class PresenceRegistry {
         return sessionUsers.containsKey(sessionId);
     }
 
+    public synchronized boolean isUserOnline(UUID userId) {
+        return onlineUsers.containsKey(userId);
+    }
+
     public synchronized List<OnlineUser> onlineUsers() {
         return onlineUsers.entrySet().stream()
                 .map(entry -> new OnlineUser(entry.getKey(), entry.getValue().displayName()))
                 .sorted(Comparator.comparing(OnlineUser::displayName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
+    }
+
+    public synchronized void updateDisplayName(UUID userId, String displayName) {
+        UserPresence presence = onlineUsers.get(userId);
+        if (presence != null) {
+            onlineUsers.put(userId, new UserPresence(displayName, presence.sessions()));
+        }
     }
 
     public record PresenceChange(boolean announce, int onlineCount, String displayName) {

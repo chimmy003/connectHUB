@@ -4,9 +4,14 @@ import java.util.UUID;
 
 import com.chimilo.chat.dto.StoredMedia;
 import com.chimilo.chat.model.ApiModels.ProfilePictureResponse;
+import com.chimilo.chat.model.ApiModels.UpdateProfileRequest;
+import com.chimilo.chat.model.ApiModels.UserProfile;
 import com.chimilo.chat.model.UserAccount;
+import com.chimilo.chat.dto.OnlineUser;
 import com.chimilo.chat.service.MediaStorageService;
 import com.chimilo.chat.service.ProfileService;
+import com.chimilo.chat.service.PresenceRegistry;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
@@ -18,6 +23,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -29,10 +35,25 @@ import org.springframework.web.multipart.MultipartFile;
 public class ProfileController {
     private final ProfileService profiles;
     private final MediaStorageService mediaStorage;
+    private final PresenceRegistry presenceRegistry;
 
-    public ProfileController(ProfileService profiles, MediaStorageService mediaStorage) {
+    public ProfileController(ProfileService profiles, MediaStorageService mediaStorage,
+                             PresenceRegistry presenceRegistry) {
         this.profiles = profiles;
         this.mediaStorage = mediaStorage;
+        this.presenceRegistry = presenceRegistry;
+    }
+
+    @PostMapping("/profile")
+    public UserProfile updateProfile(
+            @AuthenticationPrincipal UserAccount account,
+            @Valid @RequestBody UpdateProfileRequest request) {
+        return profiles.updateProfile(account, request);
+    }
+
+    @GetMapping("/presence")
+    public java.util.List<OnlineUser> presence() {
+        return presenceRegistry.onlineUsers();
     }
 
     @PostMapping(value = "/profile-picture", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

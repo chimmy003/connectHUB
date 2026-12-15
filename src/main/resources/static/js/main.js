@@ -4,6 +4,7 @@
     const MAX_MESSAGE_LENGTH = 500;
     const MAX_CHAT_IMAGE_BYTES = 5 * 1024 * 1024;
     const MAX_VOICE_BYTES = 10 * 1024 * 1024;
+    const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
     const MAX_PROFILE_IMAGE_BYTES = 3 * 1024 * 1024;
     const LANGUAGE_KEY = "connecthub-language";
     const THEME_KEY = "connecthub-theme";
@@ -11,6 +12,7 @@
     const unreadCounts = new Map();
     const activeSubscriptions = new Set();
     const processedMessageIds = new Set();
+    const onlineUserIds = new Set();
 
     const authScreen = document.getElementById("auth-screen");
     const chatApp = document.getElementById("chat-app");
@@ -30,13 +32,16 @@
     const messageForm = document.getElementById("message-form");
     const sendButton = document.getElementById("send-button");
     const imageInput = document.getElementById("image-input");
+    const documentInput = document.getElementById("document-input");
     const attachImageButton = document.getElementById("attach-image-button");
+    const shareDocumentButton = document.getElementById("share-document-button");
     const recordVoiceButton = document.getElementById("record-voice-button");
     const recordingIndicator = document.getElementById("recording-indicator");
     const recordingTimer = document.getElementById("recording-timer");
     const profilePictureInput = document.getElementById("profile-picture-input");
     const uploadProfilePictureButton = document.getElementById("upload-profile-picture");
     const changePasswordForm = document.getElementById("change-password-form");
+    const editProfileForm = document.getElementById("edit-profile-form");
     const emojiToggle = document.getElementById("emoji-toggle");
     const emojiPicker = document.getElementById("emoji-picker");
     const characterCount = document.getElementById("character-count");
@@ -44,6 +49,8 @@
     const directDialog = document.getElementById("direct-dialog");
     const groupDialog = document.getElementById("group-dialog");
     const addMembersDialog = document.getElementById("add-members-dialog");
+    const groupManagementDialog = document.getElementById("group-management-dialog");
+    const forwardDialog = document.getElementById("forward-dialog");
     const profileDialog = document.getElementById("profile-dialog");
     const emojiCharacters = [
         "😀", "😃", "😄", "😁", "😆", "😅", "😂", "🙂", "😉", "😊", "😍", "🥰",
@@ -83,6 +90,11 @@
             newPassword: "New password",
             resetPasswordHelp: "Choose a new password for your account.",
             changePassword: "Change password",
+            editProfile: "Edit profile",
+            editProfileHelp: "Update the name shown in conversations.",
+            saveProfile: "Save name",
+            profileUpdated: "Profile name updated.",
+            offline: "offline",
             showPassword: "Show password",
             hidePassword: "Hide password",
             online: "online",
@@ -111,6 +123,20 @@
             insertEmoji: "Insert",
             send: "Send message",
             sendImage: "Send image",
+            shareDocument: "Share document",
+            documentMessage: "Document",
+            documentTooLarge: "Documents must be 10 MB or smaller.",
+            documentSent: "Document sent.",
+            documentFile: "Open document",
+            forward: "Forward",
+            forwardTitle: "Forward message",
+            forwardMessage: "Choose conversations",
+            forwardSent: "Message forwarded.",
+            selectForwardConversations: "Choose at least one conversation.",
+            forwardLimit: "Forward to at most 10 conversations at once.",
+            messageSent: "Sent",
+            messageDelivered: "Delivered",
+            messageReadBy: "Read by {read} of {total}",
             recordVoice: "Record voice note",
             stopRecording: "Stop recording",
             voiceNote: "Voice note",
@@ -142,7 +168,7 @@
             microphonePermission: "Allow microphone access to record a voice note.",
             recordingTooLarge: "This voice note is too large. Record a shorter note.",
             requestFailed: "The server rejected the request (HTTP {status}). Check the server log for details.",
-            invalidMediaType: "Use a JPEG/PNG image or a supported audio recording.",
+            invalidMediaType: "Share a JPEG/PNG image, supported audio, or a PDF, Office, TXT, or CSV document.",
             uploadTooLarge: "The uploaded file is too large for this upload.",
             signOut: "Sign out",
             choosePerson: "Choose a person",
@@ -156,6 +182,20 @@
             noContacts: "No other verified accounts yet.",
             members: "{count} members",
             member: "{count} member",
+            groupMembers: "Group members",
+            groupMember: "Member",
+            admin: "Admin",
+            promoteAdmin: "Make admin",
+            demoteAdmin: "Remove admin",
+            removeMember: "Remove",
+            leaveGroup: "Leave group",
+            groupRoleChanged: "Group role updated.",
+            groupMemberRemoved: "Member removed.",
+            leftGroup: "You left the group.",
+            memberRemoved: "You were removed from {group}.",
+            groupAdmin: "Group admin",
+            today: "Today",
+            yesterday: "Yesterday",
             startChat: "Say hello to start this conversation.",
             typingOne: "{name} is typing…",
             typingTwo: "{first} and {second} are typing…",
@@ -200,6 +240,7 @@
             addedBy: "added by",
             unknownInviter: "unknown",
             groupOnlyMembers: "Members can only be added to private groups.",
+            onlineRequired: "Connect to chat to use this feature.",
             backToConversations: "Back to conversations"
         },
         sw: {
@@ -230,6 +271,11 @@
             newPassword: "Nenosiri jipya",
             resetPasswordHelp: "Chagua nenosiri jipya la akaunti yako.",
             changePassword: "Badilisha nenosiri",
+            editProfile: "Hariri wasifu",
+            editProfileHelp: "Badilisha jina linaloonekana kwenye mazungumzo.",
+            saveProfile: "Hifadhi jina",
+            profileUpdated: "Jina la wasifu limesasishwa.",
+            offline: "nje ya mtandao",
             showPassword: "Onyesha nenosiri",
             hidePassword: "Ficha nenosiri",
             online: "mtandaoni",
@@ -258,6 +304,20 @@
             insertEmoji: "Weka",
             send: "Tuma ujumbe",
             sendImage: "Tuma picha",
+            shareDocument: "Shiriki hati",
+            documentMessage: "Hati",
+            documentTooLarge: "Hati zisizidi MB 10.",
+            documentSent: "Hati imetumwa.",
+            documentFile: "Fungua hati",
+            forward: "Sambaza",
+            forwardTitle: "Sambaza ujumbe",
+            forwardMessage: "Chagua mazungumzo",
+            forwardSent: "Ujumbe umesambazwa.",
+            selectForwardConversations: "Chagua angalau mazungumzo moja.",
+            forwardLimit: "Sambaza kwa mazungumzo yasiyozidi 10 kwa wakati mmoja.",
+            messageSent: "Umetumwa",
+            messageDelivered: "Umefika",
+            messageReadBy: "Imesomwa na {read} kati ya {total}",
             recordVoice: "Rekodi ujumbe wa sauti",
             stopRecording: "Simamisha kurekodi",
             voiceNote: "Ujumbe wa sauti",
@@ -289,7 +349,7 @@
             microphonePermission: "Ruhusu matumizi ya maikrofoni ili kurekodi sauti.",
             recordingTooLarge: "Ujumbe huu wa sauti ni mkubwa sana. Rekodi mfupi zaidi.",
             requestFailed: "Seva imekataa ombi (HTTP {status}). Kagua logi ya seva kwa maelezo.",
-            invalidMediaType: "Tumia picha ya JPEG/PNG au sauti inayoungwa mkono.",
+            invalidMediaType: "Shiriki picha ya JPEG/PNG, sauti inayoungwa mkono, au hati ya PDF, Office, TXT au CSV.",
             uploadTooLarge: "Faili iliyopakiwa ni kubwa mno.",
             signOut: "Toka",
             choosePerson: "Chagua mtu",
@@ -303,6 +363,20 @@
             noContacts: "Bado hakuna akaunti nyingine zilizothibitishwa.",
             members: "Wanachama {count}",
             member: "Mwanachama {count}",
+            groupMembers: "Wanachama wa kundi",
+            groupMember: "Mwanachama",
+            admin: "Msimamizi",
+            promoteAdmin: "Mfanye msimamizi",
+            demoteAdmin: "Ondoa usimamizi",
+            removeMember: "Ondoa",
+            leaveGroup: "Ondoka kwenye kundi",
+            groupRoleChanged: "Wajibu wa kundi umesasishwa.",
+            groupMemberRemoved: "Mwanachama ameondolewa.",
+            leftGroup: "Umeondoka kwenye kundi.",
+            memberRemoved: "Umeondolewa kwenye kundi {group}.",
+            groupAdmin: "Msimamizi wa kundi",
+            today: "Leo",
+            yesterday: "Jana",
             startChat: "Salimia ili kuanza mazungumzo haya.",
             typingOne: "{name} anaandika…",
             typingTwo: "{first} na {second} wanaandika…",
@@ -347,6 +421,7 @@
             addedBy: "ameongezwa na",
             unknownInviter: "haijulikani",
             groupOnlyMembers: "Wanachama wanaweza kuongezwa kwenye makundi binafsi pekee.",
+            onlineRequired: "Unganisha kwenye chat ili kutumia kipengele hiki.",
             backToConversations: "Rudi kwenye mazungumzo"
         }
     };
@@ -367,6 +442,8 @@
     let unseenMessages = 0;
     let lastSender = null;
     let lastMessageType = null;
+    let lastRenderedDateKey = null;
+    let messageToForward = null;
     let mediaRecorder = null;
     let recordingStream = null;
     let recordingChunks = [];
@@ -511,6 +588,17 @@
         document.getElementById("close-add-members-dialog")
             .addEventListener("click", () => addMembersDialog.close());
         document.getElementById("add-members-form").addEventListener("submit", addGroupMembers);
+        document.getElementById("close-group-management-dialog")
+            .addEventListener("click", () => groupManagementDialog.close());
+        document.getElementById("leave-group-button").addEventListener("click", leaveCurrentGroup);
+        document.getElementById("close-forward-dialog")
+            .addEventListener("click", () => forwardDialog.close());
+        document.getElementById("forward-form").addEventListener("submit", forwardSelectedMessage);
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible" && connected && activeConversation) {
+                markMessagesRead(activeConversationMessages);
+            }
+        });
         document.getElementById("profile-button").addEventListener("click", () => profileDialog.showModal());
         document.getElementById("account-details-button").addEventListener("click", () => profileDialog.showModal());
         document.getElementById("conversation-info-button").addEventListener("click", showConversationInfo);
@@ -544,10 +632,13 @@
         messageForm.addEventListener("submit", sendMessage);
         attachImageButton.addEventListener("click", () => imageInput.click());
         imageInput.addEventListener("change", handleImageSelection);
+        shareDocumentButton.addEventListener("click", () => documentInput.click());
+        documentInput.addEventListener("change", handleDocumentSelection);
         recordVoiceButton.addEventListener("click", toggleVoiceRecording);
         profilePictureInput.addEventListener("change", selectProfilePicture);
         uploadProfilePictureButton.addEventListener("click", uploadProfilePicture);
         changePasswordForm.addEventListener("submit", changeAccountPassword);
+        editProfileForm.addEventListener("submit", updateAccountProfile);
 
         const messageList = document.getElementById("message-list");
         messageList.addEventListener("scroll", () => {
@@ -810,6 +901,7 @@
         try {
             conversations = await api("/api/conversations");
             contacts = await api("/api/contacts");
+            await refreshPresence();
             renderConversations();
             connect();
         } catch (error) {
@@ -830,6 +922,8 @@
         document.getElementById("admin-dashboard-link").hidden = currentUser.role !== "ADMIN";
         document.getElementById("dialog-name").textContent = name;
         document.getElementById("dialog-email").textContent = currentUser.email;
+        document.getElementById("profile-first-name").value = currentUser.firstName;
+        document.getElementById("profile-last-name").value = currentUser.lastName;
         setAvatar(document.getElementById("dialog-avatar"), initials, currentUser.email,
             profilePicturePreviewUrl || pictureUrl);
     }
@@ -879,6 +973,7 @@
         const conversationReady = Boolean(connected && activeConversation);
         const recording = Boolean(mediaRecorder && mediaRecorder.state === "recording");
         attachImageButton.disabled = !conversationReady || uploadingMedia;
+        shareDocumentButton.disabled = !conversationReady || uploadingMedia;
         recordVoiceButton.disabled = uploadingMedia || requestingMicrophone || (!conversationReady && !recording)
             || (!recording && (typeof MediaRecorder === "undefined"
                 || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia));
@@ -900,17 +995,29 @@
         void uploadConversationMedia(file, "image");
     }
 
+    function handleDocumentSelection() {
+        const file = documentInput.files && documentInput.files[0];
+        if (file) {
+            void uploadConversationMedia(file, "document");
+        }
+    }
+
     async function uploadConversationMedia(file, mediaType) {
         if (!activeConversation || !connected) {
             showChatFeedback(t("connectionLost"), true);
             return;
         }
 
-        const limit = mediaType === "image" ? MAX_CHAT_IMAGE_BYTES : MAX_VOICE_BYTES;
+        const limit = mediaType === "image" ? MAX_CHAT_IMAGE_BYTES
+            : mediaType === "document" ? MAX_DOCUMENT_BYTES : MAX_VOICE_BYTES;
         if (file.size > limit) {
-            showChatFeedback(t(mediaType === "image" ? "imageTooLarge" : "voiceTooLarge"), true);
+            const errorKey = mediaType === "image" ? "imageTooLarge"
+                : mediaType === "document" ? "documentTooLarge" : "voiceTooLarge";
+            showChatFeedback(t(errorKey), true);
             if (mediaType === "image") {
                 imageInput.value = "";
+            } else if (mediaType === "document") {
+                documentInput.value = "";
             }
             return;
         }
@@ -929,12 +1036,15 @@
             if (sentMessage) {
                 handleIncoming(JSON.stringify(sentMessage));
             }
-            showChatFeedback(t(mediaType === "image" ? "imageSent" : "voiceSent"), false);
+            const sentKey = mediaType === "image" ? "imageSent"
+                : mediaType === "document" ? "documentSent" : "voiceSent";
+            showChatFeedback(t(sentKey), false);
         } catch (error) {
             showChatFeedback(localizeError(error.message), true);
         } finally {
             uploadingMedia = false;
             imageInput.value = "";
+            documentInput.value = "";
             updateMediaButtons();
             updateSendButton();
         }
@@ -1119,6 +1229,32 @@
         }
     }
 
+    async function updateAccountProfile(event) {
+        event.preventDefault();
+        const firstName = document.getElementById("profile-first-name").value.trim();
+        const lastName = document.getElementById("profile-last-name").value.trim();
+        if (!firstName || !lastName) {
+            showSettingsFeedback(t("requiredFields"), true, "edit-profile-feedback");
+            return;
+        }
+        const button = editProfileForm.querySelector("button[type='submit']");
+        button.disabled = true;
+        try {
+            const profile = await api("/api/profile", {
+                method: "POST",
+                body: JSON.stringify({ firstName, lastName })
+            });
+            currentUser = Object.assign({}, currentUser, profile);
+            updateProfile();
+            showSettingsFeedback(t("profileUpdated"), false, "edit-profile-feedback");
+            renderConversations();
+        } catch (error) {
+            showSettingsFeedback(localizeError(error.message), true, "edit-profile-feedback");
+        } finally {
+            button.disabled = false;
+        }
+    }
+
     async function changeAccountPassword(event) {
         event.preventDefault();
         const currentPassword = document.getElementById("current-account-password").value;
@@ -1192,10 +1328,13 @@
 
         stompClient.subscribe("/topic/public", (frame) => handleIncoming(frame.body));
         stompClient.subscribe("/topic/users", (frame) => handleUserCount(frame.body));
+        stompClient.subscribe("/topic/presence", (frame) => handlePresence(frame.body));
         stompClient.subscribe("/topic/typing", (frame) => handleTyping(frame.body));
         stompClient.subscribe("/user/queue/errors", (frame) => handleServerError(frame.body));
         stompClient.subscribe("/user/queue/conversation-updates",
             (frame) => handleConversationUpdate(frame.body));
+        stompClient.subscribe("/user/queue/receipt-updates",
+            (frame) => handleReceiptUpdate(frame.body));
         conversations
             .filter((conversation) => conversation.type !== "PUBLIC_GROUP")
             .forEach(subscribeToConversation);
@@ -1235,6 +1374,7 @@
         visible.forEach((conversation) => {
             const item = document.createElement("button");
             item.type = "button";
+            item.disabled = !connected;
             item.className = "conversation-item";
             item.classList.toggle("is-active", activeConversation?.id === conversation.id);
             item.setAttribute("role", "listitem");
@@ -1255,6 +1395,15 @@
             latest.textContent = conversation.lastMessage || t("noMessages");
             copy.append(title, latest);
             item.append(icon, copy);
+            if (conversation.type === "DIRECT") {
+                const other = directConversationOther(conversation);
+                const status = document.createElement("span");
+                status.className = "presence-dot";
+                status.classList.toggle("is-online", Boolean(other && onlineUserIds.has(other.id)));
+                status.title = other && onlineUserIds.has(other.id) ? t("online") : t("offline");
+                status.setAttribute("aria-label", status.title);
+                item.append(status);
+            }
 
             const unread = unreadCounts.get(conversation.id) || 0;
             if (unread > 0) {
@@ -1268,6 +1417,10 @@
     }
 
     async function selectConversation(conversation) {
+        if (!connected) {
+            showChatFeedback(t("onlineRequired"), true);
+            return;
+        }
         stopTyping();
         stopVoiceRecording(false);
         clearPendingMessage();
@@ -1307,6 +1460,7 @@
             }
             activeConversationMessages = messages;
             renderMessages(messages);
+            markMessagesRead(messages);
             subscribeToConversation(conversation);
         } catch (error) {
             showChatFeedback(localizeError(error.message), true);
@@ -1319,15 +1473,23 @@
         const subtitle = conversation.type === "PUBLIC_GROUP"
             ? t("publicGroup")
             : conversation.type === "DIRECT"
-                ? t("privateChat")
+                ? directStatus(conversation)
                 : t("members", { count: conversation.members.length });
         document.getElementById("conversation-subtitle").textContent = subtitle;
         const icon = document.getElementById("conversation-symbol").querySelector("i");
         icon.className = conversationIcon(conversation);
         document.getElementById("conversation-info-button").hidden =
             conversation.type === "PUBLIC_GROUP";
+        document.getElementById("conversation-info-button").disabled = !connected;
         document.getElementById("conversation-add-members-button").hidden =
-            conversation.type !== "GROUP";
+            conversation.type !== "GROUP"
+            || !conversation.members.some((member) => member.id === currentUser.id && member.admin);
+        document.getElementById("conversation-add-members-button").disabled = !connected;
+    }
+
+    function directStatus(conversation) {
+        const other = directConversationOther(conversation);
+        return other && onlineUserIds.has(other.id) ? t("online") : t("offline");
     }
 
     function conversationTitle(conversation) {
@@ -1353,6 +1515,7 @@
         processedMessageIds.clear();
         lastSender = null;
         lastMessageType = null;
+        lastRenderedDateKey = null;
         messageEmptyState.hidden = messages.length > 0;
         messages.forEach(renderMessage);
         scrollToBottom(false);
@@ -1369,6 +1532,15 @@
         const shouldScroll = isNearBottom();
         const ownMessage = message.senderId === currentUser.id;
         const grouped = lastMessageType === "CHAT" && lastSender === message.senderId;
+        const dateKey = messageDateKey(message.timestamp);
+        if (dateKey && dateKey !== lastRenderedDateKey) {
+            const dateDivider = document.createElement("time");
+            dateDivider.className = "message-date-divider";
+            dateDivider.dateTime = dateKey;
+            dateDivider.textContent = formatMessageDate(message.timestamp);
+            messageList.append(dateDivider);
+            lastRenderedDateKey = dateKey;
+        }
         const row = document.createElement("article");
         row.className = `message-row${ownMessage ? " is-mine" : ""}${grouped ? " is-grouped" : ""}`;
         if (message.id) {
@@ -1385,9 +1557,30 @@
         const sender = document.createElement("span");
         sender.className = "message-sender";
         sender.textContent = ownMessage ? t("you") : senderName;
+        if (message.forwarded) {
+            const forwardedLabel = document.createElement("span");
+            forwardedLabel.className = "message-forwarded-label";
+            forwardedLabel.innerHTML = '<i class="bi bi-arrow-90deg-right" aria-hidden="true"></i>';
+            forwardedLabel.append(document.createTextNode(` ${t("forward")}`));
+            content.append(sender, forwardedLabel);
+        } else {
+            content.append(sender);
+        }
         const bubble = document.createElement("div");
         bubble.className = "message-bubble";
-        if (message.attachmentType === "IMAGE" && isSafeMediaUrl(message.attachmentUrl)) {
+        if (message.attachmentType === "DOCUMENT" && isSafeMediaUrl(message.attachmentUrl)) {
+            const documentLink = document.createElement("a");
+            documentLink.className = "message-document";
+            documentLink.href = message.attachmentUrl;
+            documentLink.download = message.attachmentName || "";
+            const documentIcon = document.createElement("i");
+            documentIcon.className = "bi bi-file-earmark-text";
+            documentIcon.setAttribute("aria-hidden", "true");
+            const documentName = document.createElement("span");
+            documentName.textContent = message.attachmentName || t("documentFile");
+            documentLink.append(documentIcon, documentName);
+            bubble.append(documentLink);
+        } else if (message.attachmentType === "IMAGE" && isSafeMediaUrl(message.attachmentUrl)) {
             const image = document.createElement("img");
             image.className = "message-image";
             image.src = message.attachmentUrl;
@@ -1422,7 +1615,24 @@
         time.className = "message-time";
         time.dateTime = message.timestamp || "";
         time.textContent = formatTime(message.timestamp);
-        content.append(sender, bubble, time);
+        const metadata = document.createElement("span");
+        metadata.className = "message-metadata";
+        metadata.append(time);
+        if (ownMessage) {
+            const receipt = document.createElement("span");
+            receipt.className = "message-receipt";
+            receipt.dataset.messageId = message.id || "";
+            renderReceiptStatus(receipt, message);
+            metadata.append(receipt);
+        }
+        content.append(bubble, metadata);
+        const forwardButton = document.createElement("button");
+        forwardButton.type = "button";
+        forwardButton.className = "message-forward-button";
+        forwardButton.textContent = t("forward");
+        forwardButton.disabled = !connected;
+        forwardButton.addEventListener("click", () => openForwardDialog(message));
+        content.append(forwardButton);
         row.append(avatar, content);
         messageList.append(row);
 
@@ -1500,22 +1710,91 @@
         }
         if (activeConversation?.id === message.conversationId) {
             renderMessage(message);
+            if (message.type === "CHAT") {
+                activeConversationMessages.push(message);
+            }
         } else if (message.type === "CHAT") {
             unreadCounts.set(message.conversationId,
                 (unreadCounts.get(message.conversationId) || 0) + 1);
         }
         if (message.type === "CHAT") {
+            if (message.senderId !== currentUser.id && message.recipientCount > 0) {
+                if (activeConversation?.id === message.conversationId
+                        && document.visibilityState === "visible") {
+                    markMessagesRead([message]);
+                } else {
+                    markMessagesDelivered([message]);
+                }
+            }
             const conversation = conversations.find((item) => item.id === message.conversationId);
             if (conversation) {
                 conversation.lastMessage = message.attachmentType === "IMAGE"
                     ? t("imageMessage")
-                    : message.attachmentType === "VOICE" ? t("voiceMessage") : message.content;
+                    : message.attachmentType === "VOICE" ? t("voiceMessage")
+                        : message.attachmentType === "DOCUMENT" ? message.attachmentName
+                            : message.content;
                 conversation.updatedAt = message.timestamp;
                 conversations.sort((first, second) =>
                     new Date(second.updatedAt) - new Date(first.updatedAt));
             }
         }
         renderConversations();
+    }
+
+    function markMessagesDelivered(messagesToMark) {
+        markMessageReceipts(messagesToMark, "delivered");
+    }
+
+    function markMessagesRead(messagesToMark) {
+        if (document.visibilityState !== "visible") {
+            markMessagesDelivered(messagesToMark);
+            return;
+        }
+        markMessageReceipts(messagesToMark, "read");
+    }
+
+    function markMessageReceipts(messagesToMark, receiptType) {
+        if (!connected || !messagesToMark.length) {
+            return;
+        }
+        const conversationId = messagesToMark[0].conversationId;
+        const messageIds = Array.from(new Set(messagesToMark
+            .filter((message) => message.senderId !== currentUser.id && message.id)
+            .map((message) => message.id)));
+        if (!messageIds.length) {
+            return;
+        }
+        void api(`/api/conversations/${conversationId}/receipts/${receiptType}`, {
+            method: "POST",
+            body: JSON.stringify({ messageIds })
+        }).catch((error) => showChatFeedback(localizeError(error.message), true));
+    }
+
+    function handleReceiptUpdate(body) {
+        const receipt = parseJson(body);
+        if (!receipt || !receipt.messageId) {
+            return;
+        }
+        document.querySelectorAll(".message-receipt").forEach((element) => {
+            if (element.dataset.messageId === receipt.messageId) {
+                renderReceiptStatus(element, receipt);
+            }
+        });
+    }
+
+    function renderReceiptStatus(element, receipt) {
+        const total = Number(receipt.recipientCount) || 0;
+        const delivered = Number(receipt.deliveredCount) || 0;
+        const read = Number(receipt.readCount) || 0;
+        const allRead = total > 0 && read >= total;
+        const allDelivered = total > 0 && delivered >= total;
+        element.textContent = allDelivered ? "✓✓" : "✓";
+        element.classList.toggle("is-delivered", allDelivered);
+        element.classList.toggle("is-read", allRead);
+        element.title = allRead
+            ? t("messageReadBy", { read, total })
+            : allDelivered ? t("messageDelivered") : t("messageSent");
+        element.setAttribute("aria-label", element.title);
     }
 
     function isNearBottom() {
@@ -1707,6 +1986,45 @@
         }
     }
 
+    async function refreshPresence() {
+        try {
+            const users = await api("/api/presence");
+            applyPresence(users);
+        } catch (error) {
+            onlineUserIds.clear();
+        }
+    }
+
+    function handlePresence(body) {
+        const users = parseJson(body);
+        if (Array.isArray(users)) {
+            applyPresence(users);
+        }
+    }
+
+    function applyPresence(users) {
+        onlineUserIds.clear();
+        users.forEach((user) => {
+            if (user && user.id) {
+                onlineUserIds.add(user.id);
+            }
+        });
+        renderConversations();
+        if (typeof renderDirectContacts === "function" && directDialog.open) {
+            renderDirectContacts();
+        }
+        if (activeConversation) {
+            updateConversationHeader(activeConversation);
+        }
+    }
+
+    function directConversationOther(conversation) {
+        if (!conversation || conversation.type !== "DIRECT") {
+            return null;
+        }
+        return conversation.members.find((member) => member.id !== currentUser.id) || null;
+    }
+
     function handleServerError(body) {
         const error = parseJson(body);
         if (error && error.message) {
@@ -1810,7 +2128,12 @@
         avatar.style.backgroundColor = colorFor(contact.firstName + contact.lastName);
         const name = document.createElement("strong");
         name.textContent = `${contact.firstName} ${contact.lastName}`;
-        button.append(avatar, name);
+        const status = document.createElement("span");
+        status.className = "presence-dot";
+        status.classList.toggle("is-online", onlineUserIds.has(contact.id));
+        status.title = onlineUserIds.has(contact.id) ? t("online") : t("offline");
+        status.setAttribute("aria-label", status.title);
+        button.append(avatar, name, status);
         return button;
     }
 
@@ -1853,15 +2176,207 @@
         if (!activeConversation) {
             return;
         }
+        if (activeConversation.type === "GROUP") {
+            renderGroupManagement();
+            groupManagementDialog.showModal();
+            return;
+        }
         const members = activeConversation.members.map((member) => {
             const name = `${member.firstName} ${member.lastName}`;
-            if (activeConversation.type !== "GROUP") {
-                return name;
-            }
-            const inviter = member.addedByName || t("unknownInviter");
-            return `${name} (${t("addedBy")} ${inviter})`;
+            return name;
         });
         showChatFeedback(`${t("memberList")}: ${members.join(", ")}`, false);
+    }
+
+    function renderGroupManagement() {
+        if (!activeConversation || activeConversation.type !== "GROUP") {
+            return;
+        }
+        const groupMemberList = document.getElementById("group-member-list");
+        const isAdmin = activeConversation.members.some(
+            (member) => member.id === currentUser.id && member.admin);
+        groupMemberList.replaceChildren();
+        activeConversation.members.forEach((member) => {
+            const row = document.createElement("div");
+            row.className = "group-management-row";
+            const details = document.createElement("div");
+            details.className = "group-management-details";
+            const name = document.createElement("strong");
+            name.textContent = `${member.firstName} ${member.lastName}`
+                + (member.id === currentUser.id ? ` (${t("you")})` : "");
+            const role = document.createElement("span");
+            role.textContent = member.admin ? t("admin") : t("groupMember");
+            details.append(name, role);
+            row.append(details);
+
+            if (isAdmin && member.id !== currentUser.id) {
+                const actions = document.createElement("div");
+                actions.className = "group-management-actions";
+                const roleButton = document.createElement("button");
+                roleButton.type = "button";
+                roleButton.className = "text-button";
+                roleButton.textContent = member.admin ? t("demoteAdmin") : t("promoteAdmin");
+                roleButton.addEventListener("click", () => changeGroupRole(member.id, !member.admin));
+                const removeButton = document.createElement("button");
+                removeButton.type = "button";
+                removeButton.className = "text-button is-danger";
+                removeButton.textContent = t("removeMember");
+                removeButton.addEventListener("click", () => removeGroupMember(member.id));
+                actions.append(roleButton, removeButton);
+                row.append(actions);
+            }
+            groupMemberList.append(row);
+        });
+        document.getElementById("leave-group-button").hidden = !activeConversation.members.some(
+            (member) => member.id === currentUser.id);
+        const title = document.getElementById("group-management-title");
+        title.textContent = `${activeConversation.name} · ${t("members", {
+            count: activeConversation.members.length
+        })}`;
+        document.getElementById("group-management-feedback").hidden = true;
+    }
+
+    async function changeGroupRole(userId, admin) {
+        if (!activeConversation) {
+            return;
+        }
+        try {
+            const updated = await api(
+                `/api/conversations/${activeConversation.id}/members/${userId}/role`,
+                { method: "PATCH", body: JSON.stringify({ admin }) });
+            applyGroupUpdate(updated);
+            renderGroupManagement();
+            showSettingsFeedback(t("groupRoleChanged"), false, "group-management-feedback");
+        } catch (error) {
+            showSettingsFeedback(localizeError(error.message), true, "group-management-feedback");
+        }
+    }
+
+    async function removeGroupMember(userId) {
+        if (!activeConversation) {
+            return;
+        }
+        try {
+            const updated = await api(
+                `/api/conversations/${activeConversation.id}/members/${userId}`,
+                { method: "DELETE" });
+            applyGroupUpdate(updated);
+            renderGroupManagement();
+            showSettingsFeedback(t("groupMemberRemoved"), false, "group-management-feedback");
+        } catch (error) {
+            showSettingsFeedback(localizeError(error.message), true, "group-management-feedback");
+        }
+    }
+
+    async function leaveCurrentGroup() {
+        if (!activeConversation || activeConversation.type !== "GROUP") {
+            return;
+        }
+        try {
+            const updated = await api(`/api/conversations/${activeConversation.id}/leave`, {
+                method: "POST"
+            });
+            conversations = conversations.filter((item) => item.id !== updated.id);
+            groupManagementDialog.close();
+            activeConversation = null;
+            activeConversationPanel.hidden = true;
+            emptyConversation.hidden = false;
+            chatLayout.classList.remove("is-conversation-open");
+            chatApp.classList.remove("in-conversation");
+            document.getElementById("mobile-back").hidden = true;
+            messageInput.value = "";
+            updateSendButton();
+            renderConversations();
+            showChatFeedback(t("leftGroup"), false);
+        } catch (error) {
+            showSettingsFeedback(localizeError(error.message), true, "group-management-feedback");
+        }
+    }
+
+    function applyGroupUpdate(updated) {
+        const index = conversations.findIndex((item) => item.id === updated.id);
+        if (index < 0) {
+            conversations.unshift(updated);
+        } else {
+            conversations[index] = updated;
+        }
+        if (activeConversation?.id === updated.id) {
+            activeConversation = updated;
+            updateConversationHeader(updated);
+        }
+        renderConversations();
+    }
+
+    function openForwardDialog(message) {
+        if (!connected) {
+            showChatFeedback(t("onlineRequired"), true);
+            return;
+        }
+        messageToForward = message;
+        const list = document.getElementById("forward-conversation-list");
+        list.replaceChildren();
+        const targets = conversations.filter((conversation) =>
+            conversation.id !== message.conversationId);
+        targets.forEach((conversation) => {
+            const label = document.createElement("label");
+            label.className = "group-member-option";
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.name = "conversation";
+            checkbox.value = conversation.id;
+            checkbox.addEventListener("change", () => {
+                const checked = list.querySelectorAll('input[name="conversation"]:checked').length;
+                const feedback = document.getElementById("forward-feedback");
+                if (checked > 10) {
+                    checkbox.checked = false;
+                    showSettingsFeedback(t("forwardLimit"), true, "forward-feedback");
+                } else {
+                    feedback.hidden = true;
+                }
+            });
+            const title = document.createElement("span");
+            title.textContent = conversationTitle(conversation);
+            label.append(checkbox, title);
+            list.append(label);
+        });
+        const feedback = document.getElementById("forward-feedback");
+        feedback.hidden = true;
+        feedback.textContent = "";
+        forwardDialog.showModal();
+    }
+
+    async function forwardSelectedMessage(event) {
+        event.preventDefault();
+        if (!connected || !messageToForward) {
+            showChatFeedback(t("onlineRequired"), true);
+            return;
+        }
+        const conversationIds = Array.from(
+            document.querySelectorAll('#forward-conversation-list input[name="conversation"]:checked'),
+            (input) => input.value);
+        const feedback = document.getElementById("forward-feedback");
+        if (!conversationIds.length) {
+            showSettingsFeedback(t("selectForwardConversations"), true, "forward-feedback");
+            return;
+        }
+        if (conversationIds.length > 10) {
+            showSettingsFeedback(t("forwardLimit"), true, "forward-feedback");
+            return;
+        }
+        try {
+            const sentMessages = await api(`/api/messages/${messageToForward.id}/forward`, {
+                method: "POST",
+                body: JSON.stringify({ conversationIds })
+            });
+            sentMessages.forEach((message) => handleIncoming(JSON.stringify(message)));
+            forwardDialog.close();
+            messageToForward = null;
+            showChatFeedback(t("forwardSent"), false);
+        } catch (error) {
+            feedback.textContent = localizeError(error.message);
+            feedback.classList.add("is-error");
+            feedback.hidden = false;
+        }
     }
 
     async function openAddMembersDialog() {
@@ -1943,21 +2458,52 @@
             return;
         }
         const existingIndex = conversations.findIndex((item) => item.id === updated.id);
+        const ownMembership = updated.members.find((member) => member.id === currentUser.id);
+        if (!ownMembership) {
+            if (existingIndex < 0) {
+                return;
+            }
+            conversations.splice(existingIndex, 1);
+            if (activeConversation?.id === updated.id) {
+                stopTyping();
+                activeConversation = null;
+                activeConversationPanel.hidden = true;
+                emptyConversation.hidden = false;
+                chatLayout.classList.remove("is-conversation-open");
+                chatApp.classList.remove("in-conversation");
+                document.getElementById("mobile-back").hidden = true;
+                messageInput.value = "";
+                typingUsers.forEach((timeout) => window.clearTimeout(timeout));
+                typingUsers.clear();
+                renderTyping();
+            }
+            if (groupManagementDialog.open) {
+                groupManagementDialog.close();
+            }
+            renderConversations();
+            showChatFeedback(t("memberRemoved", { group: updated.name }), false);
+            return;
+        }
         if (existingIndex < 0) {
             conversations.unshift(updated);
+            subscribeToConversation(updated);
         } else {
             conversations[existingIndex] = updated;
         }
         renderConversations();
-        const ownMembership = updated.members.find((member) => member.id === currentUser.id);
         if (activeConversation?.id === updated.id) {
             activeConversation = updated;
             updateConversationHeader(updated);
+            if (groupManagementDialog.open) {
+                renderGroupManagement();
+            }
         }
-        showChatFeedback(t("addedToGroup", {
-            group: updated.name,
-            name: ownMembership?.addedByName || t("unknownInviter")
-        }), false);
+        if (existingIndex < 0) {
+            showChatFeedback(t("addedToGroup", {
+                group: updated.name,
+                name: ownMembership.addedByName || t("unknownInviter")
+            }), false);
+        }
     }
 
     async function signOut() {
@@ -1983,8 +2529,30 @@
 
     function updateConnectionStatus(isConnected) {
         connected = isConnected;
+        chatApp.classList.toggle("is-offline", !isConnected);
         setConnectionLabel(isConnected ? "Online" : t("reconnecting"),
             isConnected ? "online" : "reconnecting");
+        [
+            "add-direct-button",
+            "create-group-button",
+            "empty-new-direct",
+            "profile-button",
+            "account-details-button",
+            "conversation-info-button",
+            "conversation-add-members-button",
+            "new-messages-button"
+        ].forEach((id) => {
+            const button = document.getElementById(id);
+            if (button) {
+                button.disabled = !isConnected;
+            }
+        });
+        document.querySelectorAll(".filter-button").forEach((button) => {
+            button.disabled = !isConnected;
+        });
+        if (!isConnected) {
+            document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
+        }
         messageInput.disabled = !isConnected || !activeConversation;
         emojiToggle.disabled = !isConnected || !activeConversation;
         updateSendButton();
@@ -2029,6 +2597,8 @@
     function localizeError(message) {
         if (language === "en") {
             if (message.includes("SMTP is not configured")
+                    || message.includes("SMTP credentials are missing")
+                    || message.includes("mail service is unavailable")
                     || message.includes("The email could not be sent")) return t("emailSendFailure");
             if (message.includes("If a verified account exists")) return t("passwordResetRequested");
             if (message.includes("Password changed")) return t("passwordResetSuccess");
@@ -2042,8 +2612,11 @@
         if (message.includes("Current password is incorrect")) return t("currentPasswordIncorrect");
         if (message.includes("different from your current password")) return t("passwordMustDiffer");
         if (message.includes("Images must be JPEG or PNG")
-                || message.includes("Only JPEG/PNG images")) return t("invalidMediaType");
+                || message.includes("Only JPEG/PNG images")
+                || message.includes("Share a JPEG/PNG image")
+                || message.includes("uploaded document is invalid")) return t("invalidMediaType");
         if (message.includes("Voice notes must use a supported audio format")) return t("invalidMediaType");
+        if (message.includes("Connect to chat")) return t("onlineRequired");
         if (message.includes("uploaded file exceeds the server size limit")
                 || message.includes("uploaded file is too large")) return t("uploadTooLarge");
         if (message.includes("required fields")) return t("requiredFields");
@@ -2088,6 +2661,37 @@
         return new Intl.DateTimeFormat(language === "sw" ? "sw-TZ" : "en", {
             hour: "numeric",
             minute: "2-digit"
+        }).format(date);
+    }
+
+    function messageDateKey(timestamp) {
+        const date = new Date(timestamp);
+        if (Number.isNaN(date.getTime())) {
+            return "";
+        }
+        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
+            + `-${String(date.getDate()).padStart(2, "0")}`;
+    }
+
+    function formatMessageDate(timestamp) {
+        const date = new Date(timestamp);
+        if (Number.isNaN(date.getTime())) {
+            return "";
+        }
+        const today = new Date();
+        const yesterday = new Date(today);
+        yesterday.setDate(yesterday.getDate() - 1);
+        if (messageDateKey(date) === messageDateKey(today)) {
+            return t("today");
+        }
+        if (messageDateKey(date) === messageDateKey(yesterday)) {
+            return t("yesterday");
+        }
+        return new Intl.DateTimeFormat(language === "sw" ? "sw-TZ" : "en", {
+            weekday: "long",
+            year: "numeric",
+            month: "long",
+            day: "numeric"
         }).format(date);
     }
 

@@ -127,6 +127,11 @@ public class UserAccount implements UserDetails {
         profilePictureMimeType = mimeType;
     }
 
+    public void updateName(String firstName, String lastName) {
+        this.firstName = firstName;
+        this.lastName = lastName;
+    }
+
     public boolean isEmailVerified() {
         return emailVerified;
     }

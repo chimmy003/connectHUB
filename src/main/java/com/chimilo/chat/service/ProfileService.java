@@ -4,6 +4,8 @@ import java.util.UUID;
 
 import com.chimilo.chat.dto.StoredMedia;
 import com.chimilo.chat.model.ApiModels.ProfilePictureResponse;
+import com.chimilo.chat.model.ApiModels.UpdateProfileRequest;
+import com.chimilo.chat.model.ApiModels.UserProfile;
 import com.chimilo.chat.model.UserAccount;
 import com.chimilo.chat.repository.UserAccountRepository;
 import org.springframework.http.HttpStatus;
@@ -16,10 +18,34 @@ import org.springframework.web.server.ResponseStatusException;
 public class ProfileService {
     private final UserAccountRepository users;
     private final MediaStorageService mediaStorage;
+    private final PresenceRegistry presenceRegistry;
 
-    public ProfileService(UserAccountRepository users, MediaStorageService mediaStorage) {
+    public ProfileService(UserAccountRepository users, MediaStorageService mediaStorage,
+                          PresenceRegistry presenceRegistry) {
         this.users = users;
         this.mediaStorage = mediaStorage;
+        this.presenceRegistry = presenceRegistry;
+    }
+
+    @Transactional
+    public UserProfile updateProfile(UserAccount authenticatedUser, UpdateProfileRequest request) {
+        UserAccount user = users.findById(authenticatedUser.getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED, "Please sign in again."));
+        user.updateName(request.firstName().trim(), request.lastName().trim());
+        users.saveAndFlush(user);
+        presenceRegistry.updateDisplayName(user.getId(), user.getDisplayName());
+        return new UserProfile(
+                user.getId(),
+                user.getFirstName(),
+                user.getLastName(),
+                user.getEmail(),
+                user.getRole().name(),
+                user.getProfilePictureKey() == null
+                        ? null
+                        : "/api/users/" + user.getId() + "/profile-picture",
+                user.isEmailVerified(),
+                user.getCreatedAt());
     }
 
     @Transactional

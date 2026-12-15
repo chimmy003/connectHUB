@@ -60,9 +60,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private boolean isAllowedSubscription(String destination) {
         return "/topic/public".equals(destination)
                 || "/topic/users".equals(destination)
+                || "/topic/presence".equals(destination)
                 || "/topic/typing".equals(destination)
                 || "/user/queue/errors".equals(destination)
                 || "/user/queue/conversation-updates".equals(destination)
+                || "/user/queue/receipt-updates".equals(destination)
                 || (destination != null && destination.matches(
                         "/user/queue/conversations/[0-9a-fA-F-]+(?:/typing)?"));
     }

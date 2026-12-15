@@ -92,6 +92,10 @@ public class Conversation {
         }
     }
 
+    public void removeMember(UUID userId) {
+        memberships.removeIf(membership -> membership.getUser().getId().equals(userId));
+    }
+
     public void touch() {
         updatedAt = Instant.now();
     }

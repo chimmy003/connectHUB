@@ -33,6 +33,9 @@ public class ConversationMember {
     @Column(name = "joined_at")
     private Instant joinedAt;
 
+    @Column(name = "group_admin", nullable = false, columnDefinition = "boolean default false")
+    private boolean groupAdmin;
+
     protected ConversationMember() {
     }
 
@@ -59,5 +62,13 @@ public class ConversationMember {
 
     public Instant getJoinedAt() {
         return joinedAt;
+    }
+
+    public boolean isGroupAdmin() {
+        return groupAdmin;
+    }
+
+    public void setGroupAdmin(boolean groupAdmin) {
+        this.groupAdmin = groupAdmin;
     }
 }

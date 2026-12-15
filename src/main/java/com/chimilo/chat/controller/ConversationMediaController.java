@@ -1,6 +1,7 @@
 package com.chimilo.chat.controller;
 
 import java.util.UUID;
+import java.nio.charset.StandardCharsets;
 
 import com.chimilo.chat.model.ApiModels.ChatMessageDto;
 import com.chimilo.chat.model.ChatMessage;
@@ -10,6 +11,7 @@ import com.chimilo.chat.service.MediaStorageService;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -57,10 +59,15 @@ public class ConversationMediaController {
         if (message.getAttachmentMimeType() == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Media file not found.");
         }
+        ContentDisposition disposition = "DOCUMENT".equals(message.getAttachmentType())
+                ? ContentDisposition.attachment()
+                        .filename(message.getAttachmentName(), StandardCharsets.UTF_8)
+                        .build()
+                : ContentDisposition.inline().build();
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(message.getAttachmentMimeType()))
                 .cacheControl(CacheControl.noCache().cachePrivate())
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
                 .header("X-Content-Type-Options", "nosniff")
                 .body(mediaStorage.load(message.getAttachmentKey(), message.getAttachmentMimeType()));
     }

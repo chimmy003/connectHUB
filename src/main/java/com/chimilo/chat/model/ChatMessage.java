@@ -38,6 +38,12 @@ public class ChatMessage {
     @Column(length = 100)
     private String attachmentMimeType;
 
+    @Column(length = 255)
+    private String attachmentName;
+
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean forwarded;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -83,10 +89,27 @@ public class ChatMessage {
         return attachmentMimeType;
     }
 
+    public String getAttachmentName() {
+        return attachmentName;
+    }
+
+    public boolean isForwarded() {
+        return forwarded;
+    }
+
     public void setAttachment(String key, String type, String mimeType) {
+        setAttachment(key, type, mimeType, null);
+    }
+
+    public void setAttachment(String key, String type, String mimeType, String name) {
         attachmentKey = key;
         attachmentType = type;
         attachmentMimeType = mimeType;
+        attachmentName = name;
+    }
+
+    public void markForwarded() {
+        forwarded = true;
     }
 
     public Instant getCreatedAt() {

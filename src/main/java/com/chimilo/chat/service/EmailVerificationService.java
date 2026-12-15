@@ -30,6 +30,8 @@ public class EmailVerificationService {
     private final String senderAddress;
     private final String baseUrl;
     private final String smtpHost;
+    private final String smtpUsername;
+    private final String smtpPassword;
     private final PasswordEncoder passwordEncoder;
 
     public EmailVerificationService(
@@ -38,22 +40,21 @@ public class EmailVerificationService {
             @Value("${app.mail.from}") String senderAddress,
             @Value("${app.base-url}") String baseUrl,
             @Value("${spring.mail.host:}") String smtpHost,
+            @Value("${spring.mail.username:}") String smtpUsername,
+            @Value("${spring.mail.password:}") String smtpPassword,
             PasswordEncoder passwordEncoder) {
         this.users = users;
         this.mailSenders = mailSenders;
         this.senderAddress = senderAddress;
         this.baseUrl = baseUrl;
         this.smtpHost = smtpHost;
+        this.smtpUsername = smtpUsername;
+        this.smtpPassword = smtpPassword;
         this.passwordEncoder = passwordEncoder;
     }
 
     public void sendVerification(UserAccount user) {
-        JavaMailSender mailSender = mailSenders.getIfAvailable();
-        if (mailSender == null || smtpHost.isBlank()) {
-            throw new ResponseStatusException(
-                    HttpStatus.SERVICE_UNAVAILABLE,
-                    "SMTP is not configured. Set SPRING_MAIL_HOST and the SMTP credentials.");
-        }
+        JavaMailSender mailSender = requireMailSender();
 
         byte[] randomBytes = new byte[32];
         RANDOM.nextBytes(randomBytes);
@@ -123,12 +124,7 @@ public class EmailVerificationService {
     }
 
     private void sendPasswordReset(UserAccount user) {
-        JavaMailSender mailSender = mailSenders.getIfAvailable();
-        if (mailSender == null || smtpHost.isBlank()) {
-            throw new ResponseStatusException(
-                    HttpStatus.SERVICE_UNAVAILABLE,
-                    "SMTP is not configured. Set SPRING_MAIL_HOST and the SMTP credentials.");
-        }
+        JavaMailSender mailSender = requireMailSender();
 
         byte[] randomBytes = new byte[32];
         RANDOM.nextBytes(randomBytes);
@@ -146,6 +142,26 @@ public class EmailVerificationService {
                 + "This link expires in one hour and can only be used once. "
                 + "If you did not request a password reset, ignore this email.");
         mailSender.send(message);
+    }
+
+    private JavaMailSender requireMailSender() {
+        if (smtpHost.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "SMTP is not configured. Set SPRING_MAIL_HOST.");
+        }
+        if (smtpUsername.isBlank() || smtpPassword.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Gmail SMTP credentials are missing. Set SPRING_MAIL_USERNAME and SPRING_MAIL_PASSWORD.");
+        }
+        JavaMailSender mailSender = mailSenders.getIfAvailable();
+        if (mailSender == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "SMTP mail service is unavailable. Check the Spring Mail configuration.");
+        }
+        return mailSender;
     }
 
     private ResponseStatusException invalidResetToken() {

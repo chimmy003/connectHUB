@@ -38,8 +38,9 @@ public class PresenceListener {
                     "/topic/public",
                     new ChatMessageDto(
                             "LEAVE", null, room.getId(), null, change.displayName(), "",
-                            java.time.Instant.now(), null, null, null));
+                            java.time.Instant.now(), null, null, null, null, false, 0, 0, 0));
         }
         messagingTemplate.convertAndSend("/topic/users", new UserCount(change.onlineCount()));
+        messagingTemplate.convertAndSend("/topic/presence", presenceRegistry.onlineUsers());
     }
 }

@@ -45,7 +45,24 @@ class EmailVerificationServiceTest {
         mailSenders = mock(ObjectProvider.class);
         service = new EmailVerificationService(
                 users, mailSenders, "noreply@example.test", "http://localhost:8080", "smtp.example.test",
+                "sender@example.test", "smtp-app-password",
                 passwordEncoder);
+    }
+
+    @Test
+    void verificationFailsClearlyWhenGmailCredentialsAreMissing() {
+        EmailVerificationService unconfiguredService = new EmailVerificationService(
+                users, mailSenders, "noreply@example.test", "http://localhost:8080", "smtp.gmail.com",
+                "", "", passwordEncoder);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> unconfiguredService.sendVerification(
+                        new UserAccount("Asha", "Musa", "asha@example.test", "encoded-password")));
+
+        assertEquals(503, exception.getStatusCode().value());
+        assertTrue(exception.getReason().contains("SPRING_MAIL_USERNAME"));
+        verifyNoInteractions(mailSenders);
     }
 
     @Test

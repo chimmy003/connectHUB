@@ -48,6 +48,11 @@ public final class ApiModels {
             @NotBlank @Size(min = 12, max = 72) String confirmPassword) {
     }
 
+    public record UpdateProfileRequest(
+            @NotBlank @Size(max = 60) String firstName,
+            @NotBlank @Size(max = 60) String lastName) {
+    }
+
     public record CreateDirectRequest(@NotNull UUID userId) {
     }
 
@@ -59,9 +64,18 @@ public final class ApiModels {
     public record AddGroupMembersRequest(@NotEmpty @Size(max = 49) List<@NotNull UUID> userIds) {
     }
 
+    public record GroupMemberRoleRequest(@NotNull Boolean admin) {
+    }
+
     public record ChatMessageRequest(
             @NotNull UUID conversationId,
             @NotBlank @Size(max = 500) String content) {
+    }
+
+    public record MessageReceiptRequest(@NotEmpty @Size(max = 50) List<@NotNull UUID> messageIds) {
+    }
+
+    public record ForwardMessageRequest(@NotEmpty @Size(max = 10) List<@NotNull UUID> conversationIds) {
     }
 
     public record UserProfile(
@@ -83,7 +97,8 @@ public final class ApiModels {
             String firstName,
             String lastName,
             String addedByName,
-            Instant joinedAt) {
+            Instant joinedAt,
+            boolean admin) {
     }
 
     public record ConversationSummary(
@@ -105,11 +120,16 @@ public final class ApiModels {
             Instant timestamp,
             String attachmentUrl,
             String attachmentType,
-            String senderProfilePictureUrl) {
+            String senderProfilePictureUrl,
+            String attachmentName,
+            boolean forwarded,
+            long recipientCount,
+            long deliveredCount,
+            long readCount) {
         public static ChatMessageDto system(String type, UUID conversationId, UserAccount user) {
             return new ChatMessageDto(
                     type, null, conversationId, user.getId(), user.getDisplayName(), "", Instant.now(),
-                    null, null, profilePictureUrl(user));
+                    null, null, profilePictureUrl(user), null, false, 0, 0, 0);
         }
 
         private static String profilePictureUrl(UserAccount user) {

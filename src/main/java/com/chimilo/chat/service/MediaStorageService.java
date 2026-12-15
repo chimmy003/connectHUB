@@ -3,12 +3,14 @@ package com.chimilo.chat.service;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.UUID;
+import java.nio.charset.StandardCharsets;
 
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -28,6 +30,7 @@ public class MediaStorageService {
     private static final long MAX_CHAT_IMAGE_BYTES = 5L * 1024 * 1024;
     private static final long MAX_VOICE_BYTES = 10L * 1024 * 1024;
     private static final long MAX_PROFILE_IMAGE_BYTES = 3L * 1024 * 1024;
+    private static final long MAX_DOCUMENT_BYTES = 10L * 1024 * 1024;
     private static final int MAX_IMAGE_EDGE = 6000;
     private static final long MAX_IMAGE_PIXELS = 24_000_000L;
 
@@ -49,8 +52,57 @@ public class MediaStorageService {
         if (mimeType.startsWith("audio/")) {
             return storeVoiceNote(file, mimeType);
         }
+        if (isSupportedDocumentType(mimeType)) {
+            return storeDocument(file, mimeType);
+        }
         throw new ResponseStatusException(
-                HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Only JPEG/PNG images and audio voice notes are supported.");
+                HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                "Share a JPEG/PNG image, supported audio recording, PDF, Office document, TXT, or CSV file.");
+    }
+
+    public StoredMedia copyChatUpload(String key, String type, String mimeType) {
+        String extension = extensionFor(mimeType);
+        if (!"IMAGE".equals(type) && !"VOICE".equals(type) && !"DOCUMENT".equals(type)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Media file not found.");
+        }
+        Path source = resolve(key, mimeType);
+        try {
+            byte[] content = Files.readAllBytes(source);
+            long maxBytes = "IMAGE".equals(type) ? MAX_CHAT_IMAGE_BYTES
+                    : "VOICE".equals(type) ? MAX_VOICE_BYTES : MAX_DOCUMENT_BYTES;
+            if (content.length == 0 || content.length > maxBytes || extension.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Media file not found.");
+            }
+            if ("IMAGE".equals(type)) {
+                validateImage(content, mimeType);
+            } else if ("VOICE".equals(type) && !hasAudioSignature(content, mimeType)) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Media file not found.");
+            } else if ("DOCUMENT".equals(type) && !hasDocumentSignature(content, mimeType)) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Media file not found.");
+            }
+            return save(content, type, mimeType);
+        } catch (IOException exception) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Media file not found.", exception);
+        }
+    }
+
+    public String safeDocumentName(String originalName, String mimeType) {
+        String filename = originalName == null ? "" : originalName.replace('\\', '/');
+        int separator = filename.lastIndexOf('/');
+        if (separator >= 0) {
+            filename = filename.substring(separator + 1);
+        }
+        filename = filename.replaceAll("[\\p{Cntrl}]", "_").trim();
+        int extensionSeparator = filename.lastIndexOf('.');
+        String baseName = extensionSeparator > 0 ? filename.substring(0, extensionSeparator) : filename;
+        baseName = baseName.trim();
+        if (baseName.isEmpty()) {
+            baseName = "shared-document";
+        }
+        if (baseName.length() > 200) {
+            baseName = baseName.substring(0, 200);
+        }
+        return baseName + "." + extensionFor(mimeType);
     }
 
     public StoredMedia storeProfilePicture(MultipartFile file) {
@@ -97,6 +149,57 @@ public class MediaStorageService {
             throw badRequest("The uploaded file does not look like a supported audio recording.");
         }
         return save(content, "VOICE", mimeType);
+    }
+
+    private StoredMedia storeDocument(MultipartFile file, String mimeType) {
+        byte[] content = readAndCheckSize(file, MAX_DOCUMENT_BYTES);
+        if (!hasDocumentSignature(content, mimeType)) {
+            throw badRequest("The uploaded document is invalid or does not match its file type.");
+        }
+        return save(content, "DOCUMENT", mimeType);
+    }
+
+    private boolean hasDocumentSignature(byte[] content, String mimeType) {
+        if ("application/pdf".equals(mimeType)) {
+            return startsWith(content, '%', 'P', 'D', 'F', '-');
+        }
+        if (isOfficeDocumentType(mimeType)) {
+            if ("application/msword".equals(mimeType)
+                    || "application/vnd.ms-excel".equals(mimeType)
+                    || "application/vnd.ms-powerpoint".equals(mimeType)) {
+                return startsWith(content, 0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1);
+            }
+            return startsWith(content, 'P', 'K', 0x03, 0x04)
+                    || startsWith(content, 'P', 'K', 0x05, 0x06)
+                    || startsWith(content, 'P', 'K', 0x07, 0x08);
+        }
+        if ("text/plain".equals(mimeType) || "text/csv".equals(mimeType)
+                || "application/csv".equals(mimeType)) {
+            try {
+                StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(content));
+                return content.length > 0;
+            } catch (java.nio.charset.CharacterCodingException exception) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    private boolean isSupportedDocumentType(String mimeType) {
+        return "application/pdf".equals(mimeType)
+                || isOfficeDocumentType(mimeType)
+                || "text/plain".equals(mimeType)
+                || "text/csv".equals(mimeType)
+                || "application/csv".equals(mimeType);
+    }
+
+    private boolean isOfficeDocumentType(String mimeType) {
+        return "application/msword".equals(mimeType)
+                || "application/vnd.openxmlformats-officedocument.wordprocessingml.document".equals(mimeType)
+                || "application/vnd.ms-excel".equals(mimeType)
+                || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".equals(mimeType)
+                || "application/vnd.ms-powerpoint".equals(mimeType)
+                || "application/vnd.openxmlformats-officedocument.presentationml.presentation".equals(mimeType);
     }
 
     private byte[] readAndCheckSize(MultipartFile file, long maxBytes) {
@@ -178,6 +281,15 @@ public class MediaStorageService {
             case "audio/ogg" -> "ogg";
             case "audio/mp4" -> "m4a";
             case "audio/wav" -> "wav";
+            case "application/pdf" -> "pdf";
+            case "application/msword" -> "doc";
+            case "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> "docx";
+            case "application/vnd.ms-excel" -> "xls";
+            case "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" -> "xlsx";
+            case "application/vnd.ms-powerpoint" -> "ppt";
+            case "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> "pptx";
+            case "text/plain" -> "txt";
+            case "text/csv", "application/csv" -> "csv";
             default -> throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Media file not found.");
         };
     }

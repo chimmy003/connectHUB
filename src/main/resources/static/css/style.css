@@ -758,6 +758,20 @@ button {
     white-space: nowrap;
 }
 
+.presence-dot {
+    width: 9px;
+    height: 9px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: #9aa3af;
+    box-shadow: 0 0 0 2px var(--surface);
+}
+
+.presence-dot.is-online {
+    background: #22c55e;
+    box-shadow: 0 0 0 2px var(--surface), 0 0 8px rgba(34, 197, 94, 0.45);
+}
+
 .conversation-copy strong {
     font-size: 12px;
     font-weight: 700;
@@ -989,6 +1003,19 @@ button {
     flex-direction: row-reverse;
 }
 
+.message-date-divider {
+    align-self: center;
+    margin: 4px 0;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    box-shadow: var(--shadow);
+}
+
 .message-avatar {
     display: grid;
     width: 31px;
@@ -1091,6 +1118,77 @@ button {
     padding: 0 8px;
     color: var(--muted);
     font-size: 9px;
+}
+
+.message-metadata {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px;
+}
+
+.message-receipt {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: -3px;
+    padding-right: 3px;
+}
+
+.message-receipt.is-delivered {
+    color: var(--text-subtle, var(--muted));
+}
+
+.message-receipt.is-read {
+    color: var(--success);
+}
+
+.message-forwarded-label {
+    color: var(--muted);
+    font-size: 10px;
+    font-style: italic;
+}
+
+.message-document {
+    display: inline-flex;
+    max-width: min(320px, 68vw);
+    align-items: center;
+    gap: 9px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.message-document i {
+    flex: 0 0 auto;
+    font-size: 22px;
+}
+
+.message-document span {
+    overflow: hidden;
+    text-decoration: underline;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.message-forward-button {
+    align-self: flex-end;
+    padding: 2px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 10px;
+}
+
+.message-forward-button:hover:not(:disabled) {
+    background: var(--surface-muted);
+    color: var(--primary);
+}
+
+.message-forward-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
 }
 
 .system-message {
@@ -1484,6 +1582,58 @@ button {
     border-radius: 10px;
 }
 
+.group-management-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px;
+    border-bottom: 1px solid var(--border);
+}
+
+.group-management-row:last-child {
+    border-bottom: 0;
+}
+
+.group-management-details {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.group-management-details strong {
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.group-management-details span {
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.group-management-actions {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 7px;
+}
+
+.group-management-actions .text-button {
+    margin: 0;
+    font-size: 10px;
+}
+
+.group-management-actions .is-danger {
+    color: var(--danger);
+}
+
+.group-leave-button {
+    width: 100%;
+    margin-top: 12px;
+}
+
 .group-member-option {
     display: flex;
     align-items: center;
@@ -1852,6 +2002,13 @@ button {
     }
     to {
         opacity: 1;
+}
+
+.chat-app.is-offline .chat-layout,
+.chat-app.is-offline #profile-button,
+.chat-app.is-offline #account-details-button {
+        pointer-events: none;
+        opacity: 0.72;
         transform: translateY(0);
     }
 }
