@@ -6,6 +6,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
 import java.util.Base64;
 
@@ -17,8 +18,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.MailSendException;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -32,6 +37,8 @@ public class EmailVerificationService {
     private final String smtpHost;
     private final String smtpUsername;
     private final String smtpPassword;
+    private final String resendApiKey;
+    private final RestClient resendClient;
     private final PasswordEncoder passwordEncoder;
 
     public EmailVerificationService(
@@ -42,6 +49,8 @@ public class EmailVerificationService {
             @Value("${spring.mail.host:}") String smtpHost,
             @Value("${spring.mail.username:}") String smtpUsername,
             @Value("${spring.mail.password:}") String smtpPassword,
+            @Value("${app.mail.resend.api-key:}") String resendApiKey,
+            RestClient resendClient,
             PasswordEncoder passwordEncoder) {
         this.users = users;
         this.mailSenders = mailSenders;
@@ -50,11 +59,13 @@ public class EmailVerificationService {
         this.smtpHost = smtpHost;
         this.smtpUsername = smtpUsername;
         this.smtpPassword = smtpPassword;
+        this.resendApiKey = resendApiKey;
+        this.resendClient = resendClient;
         this.passwordEncoder = passwordEncoder;
     }
 
     public void sendVerification(UserAccount user) {
-        JavaMailSender mailSender = requireMailSender();
+        ensureMailConfigured();
 
         byte[] randomBytes = new byte[32];
         RANDOM.nextBytes(randomBytes);
@@ -71,7 +82,7 @@ public class EmailVerificationService {
                 + "Verify your email address to activate your connectHUB account:\n"
                 + verificationUrl + "\n\n"
                 + "This link expires in 24 hours. If you did not create this account, ignore this email.");
-        mailSender.send(message);
+        sendEmail(message);
     }
 
     public void verify(String token) {
@@ -124,7 +135,7 @@ public class EmailVerificationService {
     }
 
     private void sendPasswordReset(UserAccount user) {
-        JavaMailSender mailSender = requireMailSender();
+        ensureMailConfigured();
 
         byte[] randomBytes = new byte[32];
         RANDOM.nextBytes(randomBytes);
@@ -141,7 +152,37 @@ public class EmailVerificationService {
                 + baseUrl + "/?reset=" + token + "\n\n"
                 + "This link expires in one hour and can only be used once. "
                 + "If you did not request a password reset, ignore this email.");
-        mailSender.send(message);
+        sendEmail(message);
+    }
+
+    private void ensureMailConfigured() {
+        if (resendApiKey.isBlank()) {
+            requireMailSender();
+        }
+    }
+
+    private void sendEmail(SimpleMailMessage message) {
+        if (resendApiKey.isBlank()) {
+            requireMailSender().send(message);
+            return;
+        }
+
+        ResendEmailRequest request = new ResendEmailRequest(
+                message.getFrom(),
+                List.of(message.getTo()),
+                message.getSubject(),
+                message.getText());
+        try {
+            resendClient.post()
+                    .uri("/emails")
+                    .header("Authorization", "Bearer " + resendApiKey)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(request)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException exception) {
+            throw new MailSendException("The email could not be sent via Resend.", exception);
+        }
     }
 
     private JavaMailSender requireMailSender() {
@@ -162,6 +203,9 @@ public class EmailVerificationService {
                     "SMTP mail service is unavailable. Check the Spring Mail configuration.");
         }
         return mailSender;
+    }
+
+    private record ResendEmailRequest(String from, List<String> to, String subject, String text) {
     }
 
     private ResponseStatusException invalidResetToken() {

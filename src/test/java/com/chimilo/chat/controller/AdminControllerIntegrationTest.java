@@ -2,10 +2,13 @@ package com.chimilo.chat.controller;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.chimilo.chat.model.UserAccount;
 import com.chimilo.chat.repository.UserAccountRepository;
@@ -22,7 +25,10 @@ import org.springframework.test.web.servlet.MockMvc;
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
-        "spring.jpa.hibernate.ddl-auto=create-drop"
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.mail.username=",
+        "spring.mail.password=",
+        "app.mail.resend.api-key="
 })
 @AutoConfigureMockMvc
 class AdminControllerIntegrationTest {
@@ -68,5 +74,25 @@ class AdminControllerIntegrationTest {
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/admin/online-users").with(user(regularUser)))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void failedVerificationEmailDoesNotLeaveAnUnverifiedAccountBehind() throws Exception {
+        String email = "pending@example.test";
+        mockMvc.perform(post("/api/auth/register")
+                        .with(csrf())
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "firstName": "Pending",
+                                  "lastName": "Tester",
+                                  "email": "pending@example.test",
+                                  "password": "a-correct-horse-password",
+                                  "confirmPassword": "a-correct-horse-password"
+                                }
+                                """))
+                .andExpect(status().isServiceUnavailable());
+
+        assertFalse(users.existsByEmailIgnoreCase(email));
     }
 }

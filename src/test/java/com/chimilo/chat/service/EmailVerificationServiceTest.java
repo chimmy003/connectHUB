@@ -11,6 +11,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
@@ -26,9 +34,15 @@ import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 
 class EmailVerificationServiceTest {
@@ -36,6 +50,8 @@ class EmailVerificationServiceTest {
     private PasswordEncoder passwordEncoder;
     private ObjectProvider<JavaMailSender> mailSenders;
     private EmailVerificationService service;
+    private MockRestServiceServer resendServer;
+    private RestClient resendClient;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -43,9 +59,12 @@ class EmailVerificationServiceTest {
         users = mock(UserAccountRepository.class);
         passwordEncoder = mock(PasswordEncoder.class);
         mailSenders = mock(ObjectProvider.class);
+        RestClient.Builder resendBuilder = RestClient.builder();
+        resendServer = MockRestServiceServer.bindTo(resendBuilder).build();
+        resendClient = resendBuilder.baseUrl("https://api.resend.com").build();
         service = new EmailVerificationService(
                 users, mailSenders, "noreply@example.test", "http://localhost:8080", "smtp.example.test",
-                "sender@example.test", "smtp-app-password",
+                "sender@example.test", "smtp-app-password", "", resendClient,
                 passwordEncoder);
     }
 
@@ -53,7 +72,7 @@ class EmailVerificationServiceTest {
     void verificationFailsClearlyWhenGmailCredentialsAreMissing() {
         EmailVerificationService unconfiguredService = new EmailVerificationService(
                 users, mailSenders, "noreply@example.test", "http://localhost:8080", "smtp.gmail.com",
-                "", "", passwordEncoder);
+                "", "", "", resendClient, passwordEncoder);
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
@@ -63,6 +82,48 @@ class EmailVerificationServiceTest {
         assertEquals(503, exception.getStatusCode().value());
         assertTrue(exception.getReason().contains("SPRING_MAIL_USERNAME"));
         verifyNoInteractions(mailSenders);
+    }
+
+    @Test
+    void verificationUsesResendHttpsApiWhenApiKeyIsConfigured() throws Exception {
+        EmailVerificationService resendService = new EmailVerificationService(
+                users, mailSenders, "connectHUB <verify@example.test>", "https://connecthub.example.test",
+                "smtp.gmail.com", "", "", "re_test-key", resendClient, passwordEncoder);
+        UserAccount account = new UserAccount("Asha", "Musa", "asha@example.test", "encoded-password");
+        when(users.save(account)).thenReturn(account);
+        resendServer.expect(requestTo("https://api.resend.com/emails"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("Authorization", "Bearer re_test-key"))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.from").value("connectHUB <verify@example.test>"))
+                .andExpect(jsonPath("$.to[0]").value("asha@example.test"))
+                .andExpect(jsonPath("$.subject").value("Verify your connectHUB email"))
+                .andExpect(jsonPath("$.text").value(containsString("https://connecthub.example.test/?verify=")))
+                .andRespond(withSuccess("{\"id\":\"email-id\"}", MediaType.APPLICATION_JSON));
+
+        resendService.sendVerification(account);
+
+        resendServer.verify();
+        assertTrue(account.getVerificationExpiresAt().isAfter(Instant.now()));
+        verify(users).save(account);
+        verifyNoInteractions(mailSenders);
+    }
+
+    @Test
+    void resendApiFailureIsReportedAsAnEmailDeliveryFailure() {
+        EmailVerificationService resendService = new EmailVerificationService(
+                users, mailSenders, "connectHUB <verify@example.test>", "https://connecthub.example.test",
+                "smtp.gmail.com", "", "", "re_test-key", resendClient, passwordEncoder);
+        UserAccount account = new UserAccount("Asha", "Musa", "asha@example.test", "encoded-password");
+        when(users.save(account)).thenReturn(account);
+        resendServer.expect(requestTo("https://api.resend.com/emails"))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"message\":\"sender domain is not verified\"}"));
+
+        assertThrows(MailSendException.class, () -> resendService.sendVerification(account));
+
+        resendServer.verify();
     }
 
     @Test

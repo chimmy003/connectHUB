@@ -52,16 +52,26 @@ together.
 2. Sign in at [Render](https://dashboard.render.com), choose **New → Blueprint**,
    and connect `chimmy003/connectHUB`.
 3. Select the `main` branch and confirm `render.yaml`.
-4. When Render asks for values, enter:
+4. In Resend, add your domain and publish the DNS records Resend provides.
+   Wait until Resend marks the domain verified, then create an API key with
+   permission to send email.
+5. When Render asks for values, enter:
    - `APP_ADMIN_EMAIL`: your email address; register with it to get the admin role.
-   - `SPRING_MAIL_USERNAME`: the Gmail account that sends verification emails.
-   - `SPRING_MAIL_PASSWORD`: that account's Google App Password. Treat it as a
-     secret; enter it only in Render.
-5. Start the deploy. Render builds the Docker image, creates PostgreSQL, and
+   - `RESEND_API_KEY`: the API key from Resend. Treat it as a secret; enter it
+     only in Render.
+   - `MAIL_FROM`: a sender on the verified domain, for example
+     `connectHUB <verify@updates.example.com>`.
+6. Start the deploy. Render builds the Docker image, creates PostgreSQL, and
    supplies the database connection details. The app uses Render's public URL
    automatically when building verification links.
-6. Open the `connecthub` web service URL shown in Render. Register using
+7. Open the `connecthub` web service URL shown in Render. Register using
    `APP_ADMIN_EMAIL`, open the verification email, then invite testers.
+
+Render Free blocks outbound SMTP on port 587, so the app uses Resend's HTTPS
+API when `RESEND_API_KEY` is set. Gmail SMTP remains available for local
+development or a Render paid service. Existing accounts created before email
+was configured should use **Resend verification email** after the API key and
+sender are set.
 
 The current Blueprint uses Render's Free plans for testing. Free web services
 can sleep after inactivity and take about a minute to wake up. The free

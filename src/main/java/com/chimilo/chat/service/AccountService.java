@@ -33,6 +33,7 @@ public class AccountService {
         this.adminEmail = adminEmail;
     }
 
+    @Transactional
     public void register(RegisterRequest request) {
         if (!request.password().equals(request.confirmPassword())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Passwords do not match.");
